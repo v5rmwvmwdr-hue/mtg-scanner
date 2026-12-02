@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261202114500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261202145722"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -71,6 +71,12 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .q{position:absolute;top:5px;right:5px;background:rgba(15,10,14,.85);color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:1px 6px}
 .grid.l{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}.grid.s{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))!important;gap:6px!important}.grid.s .nm,.grid.s .meta{display:none}.grid.s .pr{font-size:11px}.grid.s .q{font-size:10px;padding:0 4px}
 .grid.list{display:flex!important;flex-direction:column;gap:6px}.grid.list .tile{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px}.grid.list .tile img,.grid.list .tile .ph{width:44px;grid-row:1/3}.grid.list .q{position:static;grid-column:3;grid-row:1;justify-self:end}.grid.list .nm{margin:0;grid-column:2;grid-row:1}.grid.list .meta{grid-column:2;grid-row:2}.grid.list .pr{grid-column:3;grid-row:2;justify-self:end}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:6px}
+.dtile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.dtile .art{width:100%;aspect-ratio:4/3;object-fit:cover;background:#2a242d;display:block}
+.dtile .dt{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px}
+.dtile .dn{font-family:"Barlow Condensed";font-size:21px;font-weight:700;line-height:1.1}
+.dtile .prog{margin:4px 0 0}
 .fgrp{margin:12px 0 4px;font-weight:600;font-size:14px;color:var(--mut)}
 .tile .nm{font-size:13px;font-weight:600;line-height:1.2;margin-top:4px}
 .sum{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;color:var(--mut);font-size:14px}
@@ -125,10 +131,10 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
   <div class="grid" id="grid"></div><div id="more"></div>
 </section>
 <section id="t-lists" hidden>
-  <h2>Lists &amp; Decks</h2>
-  <div class="row2"><select class="inp" id="lsel" aria-label="Choose deck or list" style="flex:1 1 200px"></select></div>
-  <div class="row2"><button class="btn pri" id="limp">Import deck list</button><input class="inp" id="lname" placeholder="New empty list" style="flex:1 1 140px"><button class="btn" id="lnew">Create</button></div>
-  <div id="lbody"></div>
+  <div id="dover"><h2>Decks</h2>
+    <div class="row2"><button class="btn pri" id="limp">Import deck list</button><input class="inp" id="lname" placeholder="New empty deck" style="flex:1 1 140px"><button class="btn" id="lnew">Create</button></div>
+    <div class="dgrid" id="dgrid"></div></div>
+  <div id="ddet" hidden><div class="row2" style="margin-bottom:4px"><button class="btn" id="lback">← All decks</button></div><h2 id="dtitle"></h2><div id="lbody"></div></div>
 </section>
 <section id="t-more" hidden>
   <h2>Import &amp; Export</h2>
@@ -193,7 +199,7 @@ function addCard(card,foil,lang,qty=1){let f=!!foil;if(card.fin&&card.fin.length
 function renderHead(){let t=0,n=0;for(const c of Object.values(DB.cards)){t+=(price(c)||0)*c.qty;n+=c.qty}$('#hv').textContent=money(t);$('#hc').textContent=n+' cards'}
 let tab='scan';function go(t){tab=t;['scan','coll','lists','more'].forEach(x=>$('#t-'+x).hidden=x!==t);$$('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t));
   if(t==='coll'){LIM=150;renderColl()}if(t==='lists')renderLists();if(t!=='scan'&&track)stopCam();if(t==='scan'){setTimeout(place,50);if(worker&&auto&&!track)startCam().catch(()=>{})}scrollTo(0,0)}
-$$('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+$$('nav.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.t==='lists')curList=null;go(b.dataset.t)});
 
 /* ---------- collection ---------- */
 let LIM=150;
@@ -307,28 +313,34 @@ const fname=n=>String(n).split(' // ')[0].toLowerCase();
 function ownedMap(){const m=new Map();for(const c of Object.values(DB.cards)){const k=fname(c.name);m.set(k,(m.get(k)||0)+c.qty)}return m}
 const cheap=c=>{const a=DB.meta.cur==='usd'?[c.usd,c.usdF]:[c.eur,c.eurF];const x=a[0]??a[1];return x==null?null:+x};
 function deckRows(l){const own=ownedMap(),ib=l.ignoreBasics!==false;return l.cards.map((c,i)=>{const have=ib&&BASICS.test(c.name)?c.qty:Math.min(c.qty,own.get(fname(c.name))||0);return{c,i,have,need:c.qty-have}})}
-function renderLists(){DB.lists.forEach(migL);const sel=$('#lsel');if(!curList||!DB.lists.find(l=>l.id===curList))curList=DB.lists[0]&&DB.lists[0].id;
-  sel.innerHTML=DB.lists.length?DB.lists.map(l=>`<option value="${esc(l.id)}"${l.id===curList?' selected':''}>${esc(l.name)}</option>`).join(''):'<option>No decks yet</option>';sel.disabled=!DB.lists.length;
-  const l=DB.lists.find(x=>x.id===curList);if(!l){$('#lbody').innerHTML='<div class="empty">Tap “Import deck list” and paste a decklist (e.g. from Moxfield). Cards are NOT added to your collection – you just see what you have and what you still need.</div>';return}
+const artOf=u=>u?u.replace('/small/','/art_crop/').replace('/normal/','/art_crop/'):'';
+function coverOf(l){const c=l.cards.find(x=>x.sid===l.cover)||l.cards.find(x=>/Legendary Creature/.test(x.type||''))||l.cards[0];return c?artOf(c.img||c.imgN):''}
+function renderDecks(){$('#dover').hidden=false;$('#ddet').hidden=true;
+  $('#dgrid').innerHTML=DB.lists.length?DB.lists.map(l=>{const rows=deckRows(l);let tot=0,hv=0,val=0;rows.forEach(r=>{tot+=r.c.qty;hv+=r.have;val+=(cheap(r.c)||0)*r.c.qty});const pct=tot?Math.round(hv/tot*100):0;const art=coverOf(l);
+    return `<button class="dtile" data-deck="${esc(l.id)}">${art?`<img class="art" src="${esc(art)}" alt="" loading="lazy">`:'<span class="art"></span>'}<span class="dt"><span class="dn">${esc(l.name)}</span><span class="meta">${tot} cards · ${esc(money(val))}</span><span class="prog"><i style="width:${pct}%;background:var(--ok)"></i></span><span class="meta">${hv===tot&&tot?'<b style="color:var(--ok)">✓ complete</b>':`<b style="color:var(--ok)">${hv} have</b> · <b style="color:var(--acc)">${tot-hv} need</b>`}</span></span></button>`}).join(''):'<div class="empty" style="grid-column:1/-1">No decks yet. Tap “Import deck list” and paste a decklist (e.g. from Moxfield). Cards are NOT added to your collection – you just see what you have and what you still need.</div>'}
+$('#dgrid').onclick=e=>{const b=e.target.closest('[data-deck]');if(!b)return;curList=b.dataset.deck;lFilter='all';renderLists();scrollTo(0,0)};
+$('#lback').onclick=()=>{curList=null;renderLists();scrollTo(0,0)};
+function renderLists(){DB.lists.forEach(migL);if(!curList||!DB.lists.find(l=>l.id===curList)){curList=null;renderDecks();return}$('#dover').hidden=true;$('#ddet').hidden=false;
+  const l=DB.lists.find(x=>x.id===curList);$('#dtitle').textContent=l.name;
   const rows=deckRows(l);let tot=0,hv=0,nd=0,cost=0;rows.forEach(r=>{tot+=r.c.qty;hv+=r.have;nd+=r.need;if(r.need)cost+=(cheap(r.c)||0)*r.need});
-  const show=rows.filter(r=>lFilter==='all'||(lFilter==='need'?r.need>0:r.need===0)).sort((a,b)=>(b.need>0)-(a.need>0)||a.c.name.localeCompare(b.c.name));
+  const show=rows.filter(r=>lFilter==='all'||(lFilter==='need'?r.need>0:r.have>0)).sort((a,b)=>(b.need>0)-(a.need>0)||a.c.name.localeCompare(b.c.name));
   const pct=tot?Math.round(hv/tot*100):0;
   $('#lbody').innerHTML=`<div class="box" style="margin:6px 0 10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${tot} cards</b><span><b style="color:var(--ok)">✓ ${hv} have</b> · <b style="color:var(--acc)">${nd} need</b></span></div>
-    <div class="prog" style="margin:10px 0"><i style="width:${pct}%;background:var(--ok)"></i></div><div class="note">Missing cards cost about <b>${esc(money(cost))}</b> (printings as listed). Owned = any printing with the same name in your collection.</div></div>
-  <div class="chips">${[['all','All '+rows.length],['need','Need '+rows.filter(r=>r.need).length],['have','Have '+rows.filter(r=>!r.need).length]].map(([k,t])=>`<button class="chip" data-lf="${k}" aria-pressed="${lFilter===k}">${t}</button>`).join('')}<button class="chip" data-lb aria-pressed="${l.ignoreBasics!==false}">Basic lands count as owned</button></div>
-  <div class="rows">${show.map(({c,i,have,need})=>`<div class="r">${c.img?`<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy">`:'<span></span>'}<div><b>${esc(c.name)}</b><div class="meta">${esc(String(c.set).toUpperCase())} #${esc(c.cn)} · ${esc(money(cheap(c)))}</div><div class="meta">${need?`<b style="color:var(--acc)">need ${need}</b>${have?` · have ${have}`:''}`:`<b style="color:var(--ok)">✓ have${c.qty>1?' '+have:''}</b>`}</div></div><span class="step"><button data-lq="${i}" data-d="-1" aria-label="fewer">−</button><span>${c.qty}</span><button data-lq="${i}" data-d="1" aria-label="more">+</button></span></div>`).join('')||'<div class="empty">Nothing here.</div>'}</div>
+    <div class="prog" style="margin:10px 0"><i style="width:${pct}%;background:var(--ok)"></i></div><div class="note">Tap a card picture to make it the deck cover. Missing cards cost about <b>${esc(money(cost))}</b> (printings as listed). Owned = any printing with the same name in your collection.</div></div>
+  <div class="chips">${[['all','All '+tot],['need','Need '+nd],['have','Have '+hv]].map(([k,t])=>`<button class="chip" data-lf="${k}" aria-pressed="${lFilter===k}">${t}</button>`).join('')}<button class="chip" data-lb aria-pressed="${l.ignoreBasics!==false}">Basic lands count as owned</button></div>
+  <div class="rows">${show.map(({c,i,have,need})=>`<div class="r">${c.img?`<button data-lcov="${i}" style="padding:0;border:0;background:none" aria-label="Use as deck cover"><img class="thumb" src="${esc(c.img)}" alt="" loading="lazy"></button>`:'<span></span>'}<div><b>${esc(c.name)}</b><div class="meta">${esc(String(c.set).toUpperCase())} #${esc(c.cn)} · ${esc(money(cheap(c)))}</div><div class="meta">${need?`<b style="color:var(--acc)">need ${need}</b>${have?` · have ${have}`:''}`:`<b style="color:var(--ok)">✓ have${c.qty>1?' '+have:''}</b>`}</div></div><span class="step"><button data-lq="${i}" data-d="-1" aria-label="fewer">−</button><span>${c.qty}</span><button data-lq="${i}" data-d="1" aria-label="more">+</button></span></div>`).join('')||'<div class="empty">Nothing here.</div>'}</div>
   <div class="row2" style="margin-top:14px"><button class="btn pri" id="lmiss">Copy missing cards</button><button class="btn" id="lcopy">Copy whole deck</button></div>
   <div class="row2"><button class="btn" id="lren">Rename</button><button class="btn" id="ldel">Delete deck</button></div><div class="note" id="lst"></div>`}
-$('#lsel').onchange=e=>{curList=e.target.value;lFilter='all';renderLists()};
 $('#lnew').onclick=()=>{const n=$('#lname').value.trim();if(!n)return;const id='l'+Date.now().toString(36);DB.lists.push({id,name:n.slice(0,80),cards:[]});curList=id;$('#lname').value='';save();renderLists()};
 $('#lbody').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const l=DB.lists.find(x=>x.id===curList);if(!l)return;
   if(b.dataset.lf){lFilter=b.dataset.lf;renderLists();return}
+  if(b.dataset.lcov){const c=l.cards[+b.dataset.lcov];if(c){l.cover=c.sid;save();toast(`${c.name} is now the deck cover`)}return}
   if('lb' in b.dataset){l.ignoreBasics=l.ignoreBasics===false;save();renderLists();return}
   if(b.dataset.lq){const c=l.cards[+b.dataset.lq];if(!c)return;c.qty+=(+b.dataset.d);if(c.qty<1)l.cards.splice(+b.dataset.lq,1);save();renderLists();return}
   if(b.id==='lmiss'){const t=deckRows(l).filter(r=>r.need).map(r=>line(r.c,r.need)).join('\n');copy(t||'',$('#lst'));if(t)$('#lst').textContent='Missing cards copied – paste into Moxfield, TCGplayer or Card Kingdom.';return}
   if(b.id==='lcopy'){copy(l.cards.map(c=>line({...c,foil:false},c.qty)).join('\n'),$('#lst'));return}
   if(b.id==='lren'){const n=prompt('Deck name',l.name);if(n&&n.trim()){l.name=n.trim().slice(0,80);save();renderLists()}return}
-  if(b.id==='ldel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Really delete?';return}DB.lists=DB.lists.filter(x=>x!==l);save();renderLists()}});
+  if(b.id==='ldel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Really delete?';return}DB.lists=DB.lists.filter(x=>x!==l);curList=null;save();renderLists()}});
 $('#limp').onclick=()=>{openSheet(`<button class="x" data-close aria-label="Close">×</button><h2>Import deck list</h2><p class="note" style="margin:0 0 10px">Paste a decklist (Moxfield / Archidekt / MTGA text). Nothing is added to your collection.</p>
   <input class="inp" id="dname" placeholder="Deck name" style="width:100%;margin-bottom:8px">
   <div class="row2"><label class="btn" style="display:inline-flex;align-items:center">Choose file<input type="file" id="dfile" accept=".txt,.csv,.dec,text/*" hidden></label></div>
