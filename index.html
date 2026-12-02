@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MTG Scanner"><meta name="theme-color" content="#2b0c18">
+<title>MTG Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141016;--ink:#f3ede7;--mut:#a69ca9;--card:#1f1a22;--line:#332c37;--band:#2b0c18;--acc:#ff6a2b;--ok:#5fd39a;--foil:#b9a2ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.stage{position:relative;height:min(62vh,640px);background:#000;overflow:hidden;padding-top:env(safe-area-inset-top)}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guide{position:absolute;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);transition:border-color .15s}
+.guide::before{content:"";position:absolute;left:4%;right:16%;top:3%;height:8%;border:2px dashed rgba(255,255,255,.55);border-radius:6px}
+.guide::after{content:"";position:absolute;left:3%;width:50%;bottom:2%;height:7%;border:2px dashed rgba(255,255,255,.35);border-radius:6px}
+.guide.hit{border-color:var(--ok)}.guide.miss{border-color:var(--acc)}.guide.busy{border-color:#ffd36b}
+.hud{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 10px);display:flex;justify-content:space-between;gap:8px;padding:0 12px;z-index:2}
+.pill{background:rgba(15,10,14,.75);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:8px 14px;font-size:14px;font-weight:600;min-height:40px}
+.pill[aria-pressed=true]{background:var(--foil);color:#1a1020;border-color:var(--foil)}
+.msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;background:rgba(15,10,14,.82);border-radius:14px;padding:10px 14px;font-size:14px;text-align:center}
+.start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:3;background:var(--band);padding:24px;text-align:center}
+.start h1{font-size:44px}.start p{max-width:420px;color:#e9d9d2;margin:0}
+.btn{min-height:48px;padding:12px 20px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+.wrap{padding:14px max(4vw,14px) 40px;max-width:900px;margin:0 auto}
+.last{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.last b{font-size:18px}.meta{font-size:13px;color:var(--mut)}
+.row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.inp{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px;font-size:16px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:18px 0 8px}
+.sum .big{font-size:34px}
+.list{display:flex;flex-direction:column;gap:6px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.it b{font-size:15px}.ctl{display:flex;gap:6px;align-items:center}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px}
+.step button{width:38px;height:38px;border:0;background:none;font-size:19px}
+.step span{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.sm{min-height:38px;padding:4px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600}
+.sm[aria-pressed=true]{background:var(--foil);color:#1a1020;border-color:var(--foil)}
+.pr{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+textarea{width:100%;min-height:120px;margin-top:8px;font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
+.note{font-size:13px;color:var(--mut)}
+.empty{padding:22px;border:2px dashed var(--line);border-radius:14px;text-align:center;color:var(--mut)}
+</style></head><body>
+<div class="stage" id="stage">
+  <video id="v" playsinline muted autoplay></video>
+  <div class="guide" id="guide"></div>
+  <div class="hud"><button class="pill" id="auto" aria-pressed="false">Auto: on</button><span style="display:flex;gap:8px"><button class="pill" id="foil" aria-pressed="false">Foil</button><button class="pill" id="torch" hidden>Light</button></span></div>
+  <div class="msg" id="msg">Lay a card in the frame. Title at the top.</div>
+  <div class="start" id="start"><h1>MTG Scanner</h1><p>Put a card in the frame and hold still. It's read automatically; then swap in the next card. Works best with even light and no glare.</p><button class="btn pri" id="go">Start camera</button><p class="note" id="sterr"></p></div>
+</div>
+<div class="wrap">
+  <div class="last" id="last" hidden><div><b id="lname"></b><div class="meta" id="lmeta"></div></div><div class="ctl"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button></div></div>
+  <div class="row2">
+    <input class="inp" id="setlock" placeholder="Set lock, e.g. DSK" maxlength="6" style="width:150px;text-transform:uppercase" aria-label="Only match this set">
+    <button class="btn" id="snap">Scan now</button>
+    <form id="mform" style="display:flex;gap:8px;flex:1 1 220px"><input class="inp" id="mname" placeholder="Or type a name" style="flex:1" aria-label="Card name"><button class="btn">Add</button></form>
+  </div>
+  <p class="note">Opening a pack? Type its set code in “Set lock” so every card matches that exact set.</p>
+  <div class="sum"><div><div class="big" id="tot">$0.00</div><div class="meta" id="cnt">0 cards</div></div><button class="sm" id="cur">USD</button></div>
+  <div class="list" id="list"></div>
+  <div class="row2" style="margin-top:16px"><button class="btn pri" id="copy">Copy list for Binder / Moxfield</button><button class="btn" id="clear">Clear list</button></div>
+  <div class="note" id="cstat"></div>
+  <textarea id="out" readonly hidden aria-label="Exported list"></textarea>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const v=$('#v'),stage=$('#stage'),guide=$('#guide');
+const KEY='mtgscan.v1';
+let S={items:[],cur:'usd'};try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&Array.isArray(x.items))S=x}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let worker=null,auto=true,foil=false,busy=false,prev=null,lastSig=null,stable=0,fails=0,lastAdded=null,track=null,actx=null;
+const fmt={usd:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),eur:new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'})};
+const money=v=>v==null?'–':fmt[S.cur].format(v);
+const price=it=>{const p=it.p||{};const a=S.cur==='usd'?[p.usd,p.usdF]:[p.eur,p.eurF];const x=it.foil?(a[1]??a[0]):(a[0]??a[1]);return x==null?null:+x};
+
+/* ---------- geometry ---------- */
+function gRect(){const W=stage.clientWidth,H=stage.clientHeight;let h=H*.8,w=h*63/88;if(w>W*.86){w=W*.86;h=w*88/63}return{x:(W-w)/2,y:(H-h)/2+8,w,h}}
+function place(){const r=gRect();Object.assign(guide.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'})}
+addEventListener('resize',place);place();
+function cardInVideo(){const r=gRect(),vw=v.videoWidth,vh=v.videoHeight,W=stage.clientWidth,H=stage.clientHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2;
+  return{x:(r.x+ox)/s,y:(r.y+oy)/s,w:r.w/s,h:r.h/s}}
+const sc=document.createElement('canvas');sc.width=24;sc.height=34;const sctx=sc.getContext('2d',{willReadFrequently:true});
+function sig(){const c=cardInVideo();sctx.drawImage(v,c.x,c.y,c.w,c.h,0,0,24,34);const d=sctx.getImageData(0,0,24,34).data,o=new Float32Array(24*34);
+  for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o}
+const diff=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
+const sd=a=>{let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)**2;return Math.sqrt(q/a.length)};
+function crop(fx0,fy0,fx1,fy1,outH){const c=cardInVideo(),sx=c.x+c.w*fx0,sy=c.y+c.h*fy0,sw=c.w*(fx1-fx0),sh=c.h*(fy1-fy0),k=outH/sh;
+  const cv=document.createElement('canvas');cv.width=Math.max(8,Math.round(sw*k));cv.height=outH;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);
+  const im=x.getImageData(0,0,cv.width,cv.height),d=im.data;let mn=255,mx=0;const g=new Uint8ClampedArray(d.length/4);
+  for(let i=0;i<g.length;i++){const y=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];g[i]=y;if(y<mn)mn=y;if(y>mx)mx=y}
+  let dark=0;for(const y of g)if(y<(mn+mx)/2)dark++;const inv=dark>g.length/2;const r=Math.max(1,mx-mn);
+  for(let i=0;i<g.length;i++){let y=(g[i]-mn)*255/r;if(inv)y=255-y;d[i*4]=d[i*4+1]=d[i*4+2]=y}x.putImageData(im,0,0);return cv}
+
+/* ---------- Scryfall ---------- */
+const SF='https://api.scryfall.com';let lastReq=0;
+async function sf(path){const w=110-(Date.now()-lastReq);if(w>0)await sleep(w);lastReq=Date.now();const r=await fetch(SF+path,{headers:{Accept:'application/json'}});const j=await r.json().catch(()=>null);return r.ok?j:null}
+const norm=j=>j&&j.object==='card'?{name:j.name,set:j.set,setName:j.set_name,cn:j.collector_number,fin:j.finishes||[],p:{usd:j.prices?.usd,usdF:j.prices?.usd_foil??j.prices?.usd_etched,eur:j.prices?.eur,eurF:j.prices?.eur_foil}}:null;
+const qn=s=>String(s).replace(/["\\]/g,'');
+async function resolve(nameTxt,setHint,cnHint){
+  const lock=$('#setlock').value.trim().toLowerCase();const set=lock||setHint;
+  let base=await sf(`/cards/named?fuzzy=${encodeURIComponent(nameTxt)}`+(lock?`&set=${lock}`:''));
+  if(!base&&lock)base=await sf(`/cards/named?fuzzy=${encodeURIComponent(nameTxt)}`);
+  if(!base){const s=await sf(`/cards/search?include_multilingual=true&q=${encodeURIComponent(nameTxt)}`);base=s&&s.data&&s.data[0];if(base&&base.lang!=='en'){const en=await sf(`/cards/${base.set}/${base.collector_number}`);if(en)base=en}}
+  if(!base)return null;
+  if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);if(c&&c.name===base.name)return norm(c)}
+  if(set&&base.set!==set){const s=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(`!"${qn(base.name)}" e:${set}`)}`);const d=s&&s.data||[];if(d.length)return norm(d.find(c=>c.collector_number===cnHint)||d[0])}
+  return norm(base)}
+
+/* ---------- list ---------- */
+function add(card,lang){let f=foil;if(card.fin.length){if(f&&!card.fin.some(x=>x!=='nonfoil'))f=false;if(!f&&!card.fin.includes('nonfoil'))f=true}
+  const k=`${card.set}|${card.cn}|${f?1:0}|${lang}`;let it=S.items.find(x=>x.k===k);
+  if(it)it.qty++;else{it={k,name:card.name,set:card.set,setName:card.setName,cn:card.cn,foil:f,lang,qty:1,p:card.p,t:Date.now()};S.items.unshift(it)}
+  lastAdded=k;save();render();showLast(it)}
+function showLast(it){$('#last').hidden=!it;if(!it)return;$('#lname').textContent=it.name;$('#lmeta').textContent=`${it.setName} · ${it.set.toUpperCase()} #${it.cn}${it.foil?' · Foil':''}${it.lang!=='en'?' · '+it.lang.toUpperCase():''} · ${money(price(it))} · ×${it.qty}`}
+function render(){let t=0,n=0;S.items.forEach(i=>{t+=(price(i)||0)*i.qty;n+=i.qty});$('#tot').textContent=money(t);$('#cnt').textContent=`${n} cards · ${S.items.length} unique`;$('#cur').textContent=S.cur.toUpperCase();
+  $('#list').innerHTML=S.items.length?S.items.map((i,x)=>`<div class="it"><div><b>${esc(i.name)}</b><div class="meta">${esc(i.set.toUpperCase())} #${esc(i.cn)}${i.lang!=='en'?' · '+esc(i.lang.toUpperCase()):''} · <span class="pr">${esc(money(price(i)))}</span></div></div><div class="ctl"><button class="sm" data-f="${x}" aria-pressed="${i.foil}">Foil</button><span class="step"><button data-q="${x}" data-d="-1" aria-label="fewer">−</button><span>${i.qty}</span><button data-q="${x}" data-d="1" aria-label="more">+</button></span></div></div>`).join(''):'<div class="empty">Scanned cards show up here.</div>'}
+render();
+
+/* ---------- feedback ---------- */
+function beep(ok){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?1320:330;g.gain.value=.08;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.09:.18))}catch(e){}try{navigator.vibrate&&navigator.vibrate(ok?40:[30,40,30])}catch(e){}}
+const msg=t=>$('#msg').textContent=t;
+function flash(c){guide.className='guide '+c;if(c!=='busy')setTimeout(()=>{if(!busy)guide.className='guide'},700)}
+
+/* ---------- scan ---------- */
+const LANGS=['EN','DE','FR','IT','ES','PT','JA','JP','KO','RU','CS','CT','ZHS','ZHT','PH'];
+async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');
+  try{await worker.setParameters({tessedit_pageseg_mode:'7'});
+    let r=await worker.recognize(crop(.045,.032,.84,.105,64));let txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter((w,i,a)=>!(w.length<2&&(i===0||i===a.length-1))).join(' ');
+    if(txt.replace(/[^A-Za-z]/g,'').length<3||r.data.confidence<30){fail(s,manual,'Can’t read the title. Hold still, avoid glare.');return}
+    await worker.setParameters({tessedit_pageseg_mode:'6'});
+    const b=await worker.recognize(crop(.03,.895,.6,.975,70));const bt=(b.data.text||'').toUpperCase();
+    let cn=null,setH=null,lang='en';const m=bt.match(/\b(\d{1,4})[A-Z]?\b/);if(m)cn=String(+m[1]);
+    const ms=bt.match(/\b([A-Z][A-Z0-9]{2,4})\s*[•·.*\-]?\s*(EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH)\b/);if(ms){setH=ms[1].toLowerCase();lang=ms[2]==='JP'?'ja':ms[2].toLowerCase();if(lang==='cs')lang='zhs';if(lang==='ct')lang='zht'}
+    msg(`Looking up “${txt}” …`);const card=await resolve(txt,setH,cn);
+    if(!card){fail(s,manual,`Not found: “${txt}”. Try again or type the name.`);return}
+    lastSig=s;fails=0;add(card,lang);flash('hit');beep(true);msg(`✓ ${card.name} — next card`)}
+  catch(e){fail(s,manual,'Network or OCR error. Check connection.')}
+  finally{busy=false}}
+function fail(s,manual,t){fails++;if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
+function tick(){if(busy||!worker||v.readyState<2||!v.videoWidth)return;const s=sig();if(prev){const d=diff(s,prev);stable=d<5?stable+1:0}prev=s;
+  if(!auto||stable<3)return;if(sd(s)<14)return;if(lastSig&&diff(s,lastSig)<16)return;attempt(s,false)}
+
+/* ---------- start ---------- */
+$('#go').onclick=async()=>{const st=$('#sterr');try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
+    try{const cap=track.getCapabilities&&track.getCapabilities();if(cap&&cap.torch)$('#torch').hidden=false}catch(e){}
+    try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}}
+  catch(e){st.textContent='Camera blocked. Allow camera access for this site in Settings → Safari → Camera, then reload.';return}
+  st.textContent='Loading text recognition (first time ~10 s) …';$('#go').disabled=true;
+  try{worker=await Tesseract.createWorker('eng',1,{});await worker.setParameters({tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789,'’-•·. /"})}
+  catch(e){st.textContent='Couldn’t load text recognition. Check connection and reload.';$('#go').disabled=false;return}
+  $('#start').hidden=true;place();setInterval(tick,140)};
+let torchOn=false;$('#torch').onclick=async()=>{torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){}$('#torch').setAttribute('aria-pressed',torchOn)};
+$('#auto').onclick=()=>{auto=!auto;$('#auto').textContent='Auto: '+(auto?'on':'off')};
+$('#foil').onclick=()=>{foil=!foil;$('#foil').setAttribute('aria-pressed',foil)};
+$('#snap').onclick=()=>{if(!busy&&worker&&v.videoWidth)attempt(sig(),true)};
+$('#lplus').onclick=()=>{const it=S.items.find(x=>x.k===lastAdded);if(it){it.qty++;save();render();showLast(it)}};
+$('#lundo').onclick=()=>{const i=S.items.findIndex(x=>x.k===lastAdded);if(i<0)return;const it=S.items[i];if(it.qty>1)it.qty--;else S.items.splice(i,1);save();render();showLast(it.qty&&S.items.includes(it)?it:null);lastSig=null};
+$('#mform').onsubmit=async e=>{e.preventDefault();const n=$('#mname').value.trim();if(!n)return;msg('Looking up …');const c=await resolve(n,null,null).catch(()=>null);if(c){add(c,'en');$('#mname').value='';msg('✓ '+c.name)}else msg('Not found: '+n)};
+$('#cur').onclick=()=>{S.cur=S.cur==='usd'?'eur':'usd';save();render();showLast(S.items.find(x=>x.k===lastAdded))};
+$('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q!==undefined){const it=S.items[+b.dataset.q];it.qty+=+b.dataset.d;if(it.qty<1)S.items.splice(+b.dataset.q,1)}else if(b.dataset.f!==undefined){const it=S.items[+b.dataset.f];it.foil=!it.foil;it.k=`${it.set}|${it.cn}|${it.foil?1:0}|${it.lang}`}save();render()};
+$('#copy').onclick=async()=>{const t=S.items.slice().reverse().map(i=>`${i.qty} ${i.name} (${i.set.toUpperCase()}) ${i.cn}${i.foil?' *F*':''}`).join('\n');const o=$('#out');
+  try{await navigator.clipboard.writeText(t);$('#cstat').textContent='Copied. In Binder: Import / Export → paste → Read & review.'}catch(e){o.hidden=false;o.value=t;o.select();$('#cstat').textContent='Select all and copy.'}};
+$('#clear').onclick=e=>{const b=e.target;if(b.dataset.s!=='1'){b.dataset.s='1';b.textContent='Really clear?';setTimeout(()=>{b.dataset.s='';b.textContent='Clear list'},3000);return}S.items=[];save();render();showLast(null);b.dataset.s='';b.textContent='Clear list'};
+}
+</script>
+</body></html>
