@@ -37,7 +37,7 @@ nav.tabs button[aria-current=true]{color:var(--ink)}nav.tabs button[aria-current
 .step button{width:40px;height:40px;border:0;background:none;font-size:19px}
 .step span{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
 /* scanner */
-.stage{position:relative;height:min(58vh,600px);background:#000;overflow:hidden;border-radius:16px;margin-bottom:12px}
+.stage{position:relative;height:max(380px,calc(100svh - 300px));background:#000;overflow:hidden;border-radius:16px;margin-bottom:12px}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .guide{position:absolute;border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 100vmax rgba(0,0,0,.45);transition:border-color .15s}
 .guide::before{content:"";position:absolute;left:4.5%;right:4.5%;top:3.4%;height:7%;border:2px dashed rgba(255,255,255,.6);border-radius:5px}
@@ -52,7 +52,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @keyframes pop{from{transform:scale(1.08);opacity:0}to{transform:none;opacity:1}}
 .start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:3;background:var(--band);padding:20px;text-align:center}
 .start p{max-width:420px;color:#e9d9d2;margin:0}
-.last{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
+.last{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
 .last img,.thumb{width:52px;aspect-ratio:63/88;border-radius:5px;object-fit:cover;background:#2a242d;display:block}
 .last b{font-size:17px}
 /* collection */
@@ -101,7 +101,7 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
     <div class="msg" id="msg">Lay a card in the frame. Title at the top.</div>
     <div class="start" id="start"><h2 style="font-size:36px">Scan cards</h2><p>Lay a card in the frame and hold still. It’s added to your collection automatically, then swap in the next card.</p><button class="btn pri" id="go">Start camera</button><p class="note" id="sterr"></p></div>
   </div>
-  <div class="last" id="last" hidden><img id="limg" alt=""><div><b id="lname"></b><div class="meta" id="lmeta"></div></div><div style="display:flex;gap:6px"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button></div></div>
+  <div class="last" id="last" hidden><img id="limg" alt=""><div><b id="lname"></b><div class="meta" id="lmeta"></div></div><div style="display:flex;gap:6px;grid-column:1/-1;justify-content:flex-end"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button><button class="sm" id="lfix">Wrong?</button></div></div>
   <div class="row2">
     <input class="inp" id="setlock" placeholder="Set lock, e.g. DSK" maxlength="6" style="width:150px;text-transform:uppercase" aria-label="Only match this set">
     <button class="btn" id="snap">Scan now</button>
@@ -324,18 +324,31 @@ const qn=s=>String(s).replace(/["\\]/g,'');
 const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
 const toks=t=>String(t).toLowerCase().replace(/[^a-z' ]/g,' ').split(/\s+/).filter(w=>w.length>=2);
 function similar(name,ocr){const A=toks(name),B=toks(ocr);if(!A.length||!B.length)return false;for(const w of A){if(w.length<3)continue;if(B.some(x=>lev(w,x)<=Math.max(1,Math.floor(w.length/3))))return true}return false}
+const nrm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function nameScore(name,ocr){const O=nrm(ocr).split(' ').filter(Boolean);if(!O.length)return 0;let best=0;
+  for(const face of String(name).split(' // ')){const n=nrm(face);if(!n)continue;
+    for(let i=0;i<O.length;i++)for(let j=i+1;j<=Math.min(O.length,i+8);j++){const w=O.slice(i,j).join(' ');const sc=1-lev(n,w)/Math.max(n.length,w.length);if(sc>best)best=sc}}
+  return best}
+const nameOK=(c,ocr,min)=>c&&Math.max(nameScore(c.name,ocr),c.printed_name?nameScore(c.printed_name,ocr):0)>=min;
 function variants(t){const w=String(t).replace(/[^A-Za-z',\- ]/g,' ').split(/\s+/).filter(x=>x.length>=2);const out=[];const add=a=>{const q=a.join(' ');if(q.replace(/[^a-z]/gi,'').length>=4&&!out.includes(q))out.push(q)};
   add(w);add(w.slice(1));add(w.slice(0,-1));add(w.slice(1,-1));const lw=[...w].sort((a,b)=>b.length-a.length);if(lw[0])add([lw[0]]);if(lw[1])add([lw[1]]);return out.slice(0,5)}
 const dbg=(t,el)=>{const d=$('#dbg'),r=document.createElement('div');if(el){el.style.cssText='max-width:100%;height:auto;display:block;margin:4px 0;border:1px solid #555';r.appendChild(el)}if(t){const x=document.createElement('span');x.textContent=new Date().toTimeString().slice(3,8)+' '+t;r.appendChild(x)}d.insertBefore(r,d.children[1]||null);while(d.children.length>40)d.lastChild.remove()};
 async function resolve(nameTxt,setHint,cnHint,strong){const lock=$('#setlock').value.trim().toLowerCase(),set=lock||setHint;
-  if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);if(c&&c.object==='card'&&(strong||similar(c.name,nameTxt))){dbg('match by set+number');return norm(c)}}
-  let base=null;for(const q of variants(nameTxt)){base=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`+(set?`&set=${set}`:''));if(!base&&set)base=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`);if(base){dbg('fuzzy hit "'+q+'"');break}}
-  if(!base&&set){for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,2)){const s=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(w.slice(0,Math.max(4,w.length-2))+' e:'+set)}`);const d=(s&&s.data||[]).filter(c=>similar(c.name,nameTxt));if(d.length){base=d.find(c=>c.collector_number===cnHint)||d[0];break}}}
-  if(!base){const s=await sf(`/cards/search?include_multilingual=true&q=${encodeURIComponent(variants(nameTxt)[0]||nameTxt)}`);base=s&&s.data&&s.data[0];if(base&&base.lang!=='en'){const en=await sf(`/cards/${base.set}/${base.collector_number}`);if(en)base=en}}
-  if(!base)return null;
-  if(set&&base.set!==set){const s=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(`!"${qn(base.name)}" e:${set}`)}`);const d=s&&s.data||[];if(d.length)return norm(d.find(c=>c.collector_number===cnHint)||d[0])}
+  const letters=nameTxt.replace(/[^A-Za-z]/g,'').length,MIN=.6;
+  if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);
+    if(c&&c.object==='card'){const sc=nameScore(c.name,nameTxt);dbg('set+number candidate '+c.name+' score '+sc.toFixed(2));
+      if(sc>=.45||(strong&&letters<6)){dbg('match by set+number');return norm(c)}}}
+  const cands=[];
+  for(const q of variants(nameTxt)){let b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`+(set?`&set=${set}`:''));if(!b&&set)b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`);if(b&&b.object==='card'){cands.push(b);if(nameOK(b,nameTxt,MIN))break}}
+  if(set){for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,2)){const r=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(w.slice(0,Math.max(4,w.length-2))+' e:'+set)}`);(r&&r.data||[]).forEach(x=>cands.push(x))}}
+  let best=null,bs=0;for(const c of cands){const sc=Math.max(nameScore(c.name,nameTxt),c.printed_name?nameScore(c.printed_name,nameTxt):0);if(sc>bs){bs=sc;best=c}}
+  dbg('best candidate '+(best?best.name+' score '+bs.toFixed(2):'none'));
+  if(!best||bs<MIN)return null;
+  let base=best;if(base.lang&&base.lang!=='en'){const en=await sf(`/cards/${base.set}/${base.collector_number}`);if(en)base=en}
+  if(set&&base.set!==set){const r=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(`!"${qn(base.name)}" e:${set}`)}`);const d=r&&r.data||[];if(d.length)return norm(d.find(c=>c.collector_number===cnHint)||d[0])}
+  if(cnHint&&set===base.set&&base.collector_number!==cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);if(c&&c.name===base.name)return norm(c)}
   return norm(base)}
-function beep(ok){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?1320:330;g.gain.value=.08;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.09:.18))}catch(e){}haptic(ok?1:2)}
+function beep(ok){try{if(!actx)return;if(actx.state!=='running')actx.resume();const t=actx.currentTime;(ok?[[1046,0],[1568,.11]]:[[300,0]]).forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.35,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+(ok?.16:.25));o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+.3)})}catch(e){}haptic(ok?1:2)}
 function haptic(n){try{if(navigator.vibrate&&navigator.vibrate(n>1?[30,60,30]:60))return}catch(e){}const l=$('#hap');for(let i=0;i<n;i++)setTimeout(()=>{try{l.click()}catch(e){}},i*120)}
 const msg=t=>$('#msg').textContent=t;
 function flash(c){guide.className='guide '+c;if(c!=='busy')setTimeout(()=>{if(!busy)guide.className='guide'},700)}
@@ -344,8 +357,8 @@ function showLast(){const c=DB.cards[lastK];$('#last').hidden=!c;if(!c)return;$(
 function renderRecent(){$('#sess').textContent=`This session: ${sessN} cards · ${money(sessV)}`;
   $('#recent').innerHTML=[...new Set(recent)].map(k=>DB.cards[k]?`<div class="r" data-open="${esc(k)}">${DB.cards[k].img?`<img class="thumb" src="${esc(DB.cards[k].img)}" alt="">`:'<span></span>'}<div><b>${esc(DB.cards[k].name)}</b><div class="meta">${esc(DB.cards[k].set.toUpperCase())} #${esc(DB.cards[k].cn)}${DB.cards[k].foil?' · Foil':''}</div></div><span class="pr">${esc(money(price(DB.cards[k])))}</span></div>`:'').join('')}
 async function rebuild(){msg('Restarting text recognition …');try{await tm(worker.terminate(),3000)}catch(e){}worker=null;try{worker=await tm(Tesseract.createWorker('eng',1,{}),45000);try{await tm(worker.setParameters({tessedit_pageseg_mode:'7'}),4000);psmOK=true}catch(e){psmOK=false}}catch(e){msg('Text recognition failed. Reload the app.')}}
-let moveSince=0,lastHint='',lastCardKey='',sawGap=true,waitRemove=false,okSig=null,okAt=0;function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
-function fail(s,manual,t){fails++;if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
+let moveSince=0,lastHint='',lastCardKey='',sawGap=true,waitRemove=false,okSig=null,okAt=0,failAt=0;function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
+function fail(s,manual,t){fails++;failAt=Date.now();if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
 async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');const T0=performance.now();
   try{const tc=crop(.03,.015,.84,.125,72),bc=crop(.03,.9,.55,.985,70);dbg('title crop sd '+Math.round(tc._sd),tc);
     if(tc._sd<12&&bc._sd<12){fail(s,manual,'Too dark or no card. Try “Light”.');return}
@@ -361,18 +374,18 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');cons
     const strong=!!(ms&&m&&m.length>=3);
     if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
     msg(`Looking up “${txt}” …`);dbg('lookup "'+txt+'" set='+setH+' cn='+cn);const card=await resolve(txt,setH,cn,strong);dbg(card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
-    if(!card){fail(s,manual,`Not found: “${txt}”. Try again or use “Add by name”.`);return}
+    if(!card){fail(s,manual,'Not sure which card. Hold still, avoid glare – or tap “Add by name”.');return}
     const ck=card.set+'|'+card.cn;if(!manual&&ck===lastCardKey&&!sawGap){lastSig=s;fails=0;msg(`Already added: ${card.name}. Next card – or +1 for another copy.`);return}
     lastCardKey=ck;sawGap=false;lastSig=s;fails=0;lastHint='';const k=addCard(card,foil,lang,1);onAdded(k,card);flash('hit');beep(true);waitRemove=true;okSig=s;okAt=Date.now();$('#okn').textContent=card.name;$('#okov').hidden=false;msg(`✓ ${card.name} added — take the card away`)}
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild();fail(s,manual,'Error: '+(e&&e.message||e))}
   finally{busy=false}}
 function tick(){if(tab!=='scan'||busy||!worker||v.readyState<2||!v.videoWidth||!sheet.hidden)return;const s=sig();if(prev){stable=diff(s,prev)<11?stable+1:0}prev=s;
-  if(waitRemove){const gone=sdv(s)<10,swapped=diff(s,okSig)>28&&stable>=2;if(Date.now()-okAt>1200&&(gone||swapped)){waitRemove=false;$('#okov').hidden=true;if(gone)sawGap=true;lastSig=gone?null:lastSig;hint('Ready — next card.')}else if(Date.now()-okAt>1200&&!$('#okov').hidden&&Date.now()-okAt>2500){$('#okov').hidden=true;hint('Take the card away, then lay down the next one.')}return}
-  if(!auto)return;if(sdv(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
+  if(waitRemove){const gone=sdv(s)<10,swapped=diff(s,okSig)>28&&stable>=2;if(Date.now()-okAt>2500&&(gone||swapped)){waitRemove=false;$('#okov').hidden=true;if(gone)sawGap=true;lastSig=gone?null:lastSig;hint('Ready — next card.')}else if(Date.now()-okAt>1200&&!$('#okov').hidden&&Date.now()-okAt>2500){$('#okov').hidden=true;hint('Take the card away, then lay down the next one.')}return}
+  if(!auto)return;if(Date.now()-failAt<1800)return;if(sdv(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
   if(lastSig&&diff(s,lastSig)<14)return;
   if(stable<2){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<2500){hint('Hold still …');return}}
   moveSince=0;attempt(s,false)}
-$('#go').onclick=async()=>{const st=$('#sterr');try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+$('#go').onclick=async()=>{const st=$('#sterr');try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume();const b=actx.createBuffer(1,1,22050),src=actx.createBufferSource();src.buffer=b;src.connect(actx.destination);src.start(0)}catch(e){}haptic(1);
   try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
     try{const cap=track.getCapabilities&&track.getCapabilities();if(cap&&cap.torch)$('#torch').hidden=false}catch(e){}try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}}
   catch(e){st.textContent='Camera blocked. Allow camera for this site in Settings → Safari → Camera, then reload.';return}
@@ -389,6 +402,7 @@ $('#snap').onclick=()=>{waitRemove=false;$('#okov').hidden=true;if(!busy&&worker
 $('#lplus').onclick=()=>{const c=DB.cards[lastK];if(c){c.qty++;sessN++;sessV+=price(c)||0;save();showLast();renderRecent();renderHead()}};
 $('#lundo').onclick=()=>{const c=DB.cards[lastK];if(!c)return;sessN=Math.max(0,sessN-1);sessV=Math.max(0,sessV-(price(c)||0));if(c.qty>1)c.qty--;else{delete DB.cards[lastK];const i=recent.indexOf(lastK);if(i>=0)recent.splice(i,1)}save();showLast();renderRecent();renderHead();lastSig=null;lastCardKey='';waitRemove=false;$('#okov').hidden=true};
 
+$('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=lastK,f=old.foil,l=old.lang;picker('','Which card was it?',c=>{const o=DB.cards[oldK];if(o){if(o.qty>1)o.qty--;else{delete DB.cards[oldK];const i=recent.indexOf(oldK);if(i>=0)recent.splice(i,1)}}sessN=Math.max(0,sessN-1);const k=addCard(c,f,l,1);onAdded(k,c);lastCardKey=c.set+'|'+c.cn;toast('Fixed: '+c.name)})};
 /* ---------- boot ---------- */
 (async()=>{await load();renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
 }
