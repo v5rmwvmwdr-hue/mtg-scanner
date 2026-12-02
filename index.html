@@ -102,6 +102,7 @@ function crop(fx0,fy0,fx1,fy1,outH){const c=cardInVideo(),sx=c.x+c.w*fx0,sy=c.y+
   const cv=document.createElement('canvas');cv.width=Math.max(8,Math.round(sw*k));cv.height=outH;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);
   const im=x.getImageData(0,0,cv.width,cv.height),d=im.data;let mn=255,mx=0;const g=new Uint8ClampedArray(d.length/4);
   for(let i=0;i<g.length;i++){const y=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];g[i]=y;if(y<mn)mn=y;if(y>mx)mx=y}
+  let sm=0,sq=0;for(const y of g){sm+=y;sq+=y*y}const mean=sm/g.length;cv._sd=Math.sqrt(Math.max(0,sq/g.length-mean*mean));
   let dark=0;for(const y of g)if(y<(mn+mx)/2)dark++;const inv=dark>g.length/2;const r=Math.max(1,mx-mn);
   for(let i=0;i<g.length;i++){let y=(g[i]-mn)*255/r;if(inv)y=255-y;d[i*4]=d[i*4+1]=d[i*4+2]=y}x.putImageData(im,0,0);return cv}
 
@@ -110,13 +111,19 @@ const SF='https://api.scryfall.com';let lastReq=0;
 async function sf(path){const w=110-(Date.now()-lastReq);if(w>0)await sleep(w);lastReq=Date.now();const r=await fetch(SF+path,{headers:{Accept:'application/json'}});const j=await r.json().catch(()=>null);return r.ok?j:null}
 const norm=j=>j&&j.object==='card'?{name:j.name,set:j.set,setName:j.set_name,cn:j.collector_number,fin:j.finishes||[],p:{usd:j.prices?.usd,usdF:j.prices?.usd_foil??j.prices?.usd_etched,eur:j.prices?.eur,eurF:j.prices?.eur_foil}}:null;
 const qn=s=>String(s).replace(/["\\]/g,'');
-async function resolve(nameTxt,setHint,cnHint){
+const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
+const toks=t=>String(t).toLowerCase().replace(/[^a-z' ]/g,' ').split(/\s+/).filter(w=>w.length>=2);
+function similar(name,ocr){const A=toks(name),B=toks(ocr);if(!A.length||!B.length)return false;let hit=0;for(const w of A){if(w.length<3)continue;if(B.some(x=>lev(w,x)<=Math.max(1,Math.floor(w.length/3))))hit++}return hit>=1}
+function variants(t){const w=String(t).replace(/[^A-Za-z',\- ]/g,' ').split(/\s+/).filter(x=>x.length>=2);const out=[];const add=a=>{const q=a.join(' ');if(q.replace(/[^a-z]/gi,'').length>=4&&!out.includes(q))out.push(q)};
+  add(w);add(w.slice(1));add(w.slice(0,-1));add(w.slice(1,-1));const lw=[...w].sort((a,b)=>b.length-a.length);if(lw[0])add([lw[0]]);if(lw[1])add([lw[1]]);return out.slice(0,5)}
+async function resolve(nameTxt,setHint,cnHint,strong){
   const lock=$('#setlock').value.trim().toLowerCase();const set=lock||setHint;
-  let base=await sf(`/cards/named?fuzzy=${encodeURIComponent(nameTxt)}`+(lock?`&set=${lock}`:''));
-  if(!base&&lock)base=await sf(`/cards/named?fuzzy=${encodeURIComponent(nameTxt)}`);
-  if(!base){const s=await sf(`/cards/search?include_multilingual=true&q=${encodeURIComponent(nameTxt)}`);base=s&&s.data&&s.data[0];if(base&&base.lang!=='en'){const en=await sf(`/cards/${base.set}/${base.collector_number}`);if(en)base=en}}
+  if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);if(c&&c.object==='card'&&(strong||similar(c.name,nameTxt))){dbg('match by set+number');return norm(c)}}
+  let base=null;
+  for(const q of variants(nameTxt)){base=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`+(set?`&set=${set}`:''));if(!base&&set)base=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`);if(base){dbg('fuzzy hit with "'+q+'"');break}}
+  if(!base&&set){for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,2)){const s=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(w.slice(0,Math.max(4,w.length-2))+' e:'+set)}`);const d=(s&&s.data||[]).filter(c=>similar(c.name,nameTxt));if(d.length){base=d.find(c=>c.collector_number===cnHint)||d[0];dbg('set search hit');break}}}
+  if(!base){const s=await sf(`/cards/search?include_multilingual=true&q=${encodeURIComponent(variants(nameTxt)[0]||nameTxt)}`);base=s&&s.data&&s.data[0];if(base&&base.lang!=='en'){const en=await sf(`/cards/${base.set}/${base.collector_number}`);if(en)base=en}}
   if(!base)return null;
-  if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);if(c&&c.name===base.name)return norm(c)}
   if(set&&base.set!==set){const s=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(`!"${qn(base.name)}" e:${set}`)}`);const d=s&&s.data||[];if(d.length)return norm(d.find(c=>c.collector_number===cnHint)||d[0])}
   return norm(base)}
 
@@ -138,19 +145,26 @@ function flash(c){guide.className='guide '+c;if(c!=='busy')setTimeout(()=>{if(!b
 /* ---------- scan ---------- */
 const LANGS=['EN','DE','FR','IT','ES','PT','JA','JP','KO','RU','CS','CT','ZHS','ZHT','PH'];
 const dbg=(t,el)=>{const d=$('#dbg'),r=document.createElement('div');if(el){el.style.cssText='max-width:100%;height:auto;display:block;margin:4px 0;border:1px solid #555';r.appendChild(el)}if(t){const x=document.createElement('span');x.textContent=new Date().toTimeString().slice(3,8)+' '+t;r.appendChild(x)}d.insertBefore(r,d.children[1]||null);while(d.children.length>40)d.lastChild.remove()};
+async function rebuild(){msg('Restarting text recognition …');try{await tm(worker.terminate(),3000)}catch(e){}worker=null;try{worker=await tm(Tesseract.createWorker('eng',1,{}),45000);try{await tm(worker.setParameters({tessedit_pageseg_mode:'7'}),4000);psmOK=true}catch(e){psmOK=false}dbg('worker restarted')}catch(e){dbg('restart failed '+e.message);msg('Text recognition failed. Reload the page.')}}
 async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');const T0=performance.now();
-  try{if(psmOK)await tm(worker.setParameters({tessedit_pageseg_mode:'7'}),3000).catch(()=>{});
-    const tc=crop(.03,.015,.84,.125,72);dbg('title crop '+tc.width+'x'+tc.height,tc);
-    let r=await tm(worker.recognize(tc),20000);dbg('title OCR '+Math.round(performance.now()-T0)+'ms conf '+Math.round(r.data.confidence)+': "'+(r.data.text||'').trim()+'"');let txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter((w,i,a)=>!(w.length<2&&(i===0||i===a.length-1))).join(' ');
-    if(txt.replace(/[^A-Za-z]/g,'').length<3||r.data.confidence<20){fail(s,manual,'Can’t read the title. Hold still, avoid glare.');return}
+  try{const tc=crop(.03,.015,.84,.125,72),bc=crop(.03,.9,.55,.985,70);dbg('title crop sd '+Math.round(tc._sd),tc);
+    if(tc._sd<12&&bc._sd<12){dbg('blank frame, skipped');fail(s,manual,'Too dark or no card. Try “Light”.');return}
+    if(psmOK)await tm(worker.setParameters({tessedit_pageseg_mode:'7'}),3000).catch(()=>{});
+    const r=await tm(worker.recognize(tc),12000);dbg('title OCR '+Math.round(performance.now()-T0)+'ms conf '+Math.round(r.data.confidence)+': "'+(r.data.text||'').trim()+'"');
+    const txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim();
     if(psmOK)await tm(worker.setParameters({tessedit_pageseg_mode:'6'}),3000).catch(()=>{});
-    const bc=crop(.03,.9,.55,.985,70);dbg('',bc);const b=await tm(worker.recognize(bc),20000).catch(e=>{dbg('bottom OCR fail '+e.message);return{data:{text:''}}});const bt=(b.data.text||'').toUpperCase();dbg('bottom OCR: "'+bt.trim().replace(/\s+/g,' ')+'"');
-    let cn=null,setH=null,lang='en';const m=bt.match(/\b(\d{1,4})[A-Z]?\b/);if(m)cn=String(+m[1]);
-    const ms=bt.match(/\b([A-Z][A-Z0-9]{2,4})\s*[•·.*\-]?\s*(EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH)\b/);if(ms){setH=ms[1].toLowerCase();lang=ms[2]==='JP'?'ja':ms[2].toLowerCase();if(lang==='cs')lang='zhs';if(lang==='ct')lang='zht'}
-    msg(`Looking up “${txt}” …`);dbg('lookup name="'+txt+'" set='+setH+' cn='+cn);const card=await resolve(txt,setH,cn);dbg(card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
+    dbg('',bc);const b=await tm(worker.recognize(bc),12000);const bt=(b.data.text||'').toUpperCase();dbg('bottom OCR: "'+bt.trim().replace(/\s+/g,' ')+'"');
+    let cn=null,setH=null,lang='en',strong=false;
+    const LG='EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH';
+    const ms=bt.match(new RegExp('(?:^|[^A-Z0-9])([A-Z][A-Z0-9]{2,4})(?:\\s*[•·.*+:>\\-]\\s*|\\s+)('+LG+')(?![A-Z])'));
+    if(ms){setH=ms[1].toLowerCase();lang=ms[2]==='JP'?'ja':ms[2].toLowerCase();if(lang==='cs')lang='zhs';if(lang==='ct')lang='zht'}
+    const before=ms?bt.slice(0,bt.indexOf(ms[0])+1):bt;const m=(before.match(/\d{1,4}/g)||bt.match(/\d{1,4}/g)||[]).sort((a,b)=>b.length-a.length)[0];if(m)cn=String(+m);
+    strong=!!(ms&&m&&m.length>=3);
+    if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
+    msg(`Looking up “${txt}” …`);dbg('lookup name="'+txt+'" set='+setH+' cn='+cn+(strong?' (strong)':''));const card=await resolve(txt,setH,cn,strong);dbg(card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
     if(!card){fail(s,manual,`Not found: “${txt}”. Try again or type the name.`);return}
     lastSig=s;fails=0;lastHint='';add(card,lang);flash('hit');beep(true);msg(`✓ ${card.name} — next card`)}
-  catch(e){dbg('ERROR '+(e&&e.message||e));fail(s,manual,'Error: '+(e&&e.message||e))}
+  catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild();fail(s,manual,'Error: '+(e&&e.message||e))}
   finally{busy=false}}
 function fail(s,manual,t){fails++;if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
 let moveSince=0,lastHint='';function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
