@@ -75,11 +75,12 @@ textarea{width:100%;min-height:120px;margin-top:8px;font:13px/1.4 ui-monospace,M
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const tm=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
 const v=$('#v'),stage=$('#stage'),guide=$('#guide');
 const KEY='mtgscan.v1';
 let S={items:[],cur:'usd'};try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&Array.isArray(x.items))S=x}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-let worker=null,auto=true,foil=false,busy=false,prev=null,lastSig=null,stable=0,fails=0,lastAdded=null,track=null,actx=null;
+let psmOK=false,worker=null,auto=true,foil=false,busy=false,prev=null,lastSig=null,stable=0,fails=0,lastAdded=null,track=null,actx=null;
 const fmt={usd:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),eur:new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'})};
 const money=v=>v==null?'–':fmt[S.cur].format(v);
 const price=it=>{const p=it.p||{};const a=S.cur==='usd'?[p.usd,p.usdF]:[p.eur,p.eurF];const x=it.foil?(a[1]??a[0]):(a[0]??a[1]);return x==null?null:+x};
@@ -135,11 +136,11 @@ function flash(c){guide.className='guide '+c;if(c!=='busy')setTimeout(()=>{if(!b
 /* ---------- scan ---------- */
 const LANGS=['EN','DE','FR','IT','ES','PT','JA','JP','KO','RU','CS','CT','ZHS','ZHT','PH'];
 async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');
-  try{await worker.setParameters({tessedit_pageseg_mode:'7'});
-    let r=await worker.recognize(crop(.045,.032,.84,.105,64));let txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter((w,i,a)=>!(w.length<2&&(i===0||i===a.length-1))).join(' ');
+  try{if(psmOK)await tm(worker.setParameters({tessedit_pageseg_mode:'7'}),3000).catch(()=>{});
+    let r=await tm(worker.recognize(crop(.045,.032,.84,.105,64)),10000);let txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter((w,i,a)=>!(w.length<2&&(i===0||i===a.length-1))).join(' ');
     if(txt.replace(/[^A-Za-z]/g,'').length<3||r.data.confidence<30){fail(s,manual,'Can’t read the title. Hold still, avoid glare.');return}
-    await worker.setParameters({tessedit_pageseg_mode:'6'});
-    const b=await worker.recognize(crop(.03,.895,.6,.975,70));const bt=(b.data.text||'').toUpperCase();
+    if(psmOK)await tm(worker.setParameters({tessedit_pageseg_mode:'6'}),3000).catch(()=>{});
+    const b=await tm(worker.recognize(crop(.03,.895,.6,.975,70)),10000).catch(()=>({data:{text:''}}));const bt=(b.data.text||'').toUpperCase();
     let cn=null,setH=null,lang='en';const m=bt.match(/\b(\d{1,4})[A-Z]?\b/);if(m)cn=String(+m[1]);
     const ms=bt.match(/\b([A-Z][A-Z0-9]{2,4})\s*[•·.*\-]?\s*(EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH)\b/);if(ms){setH=ms[1].toLowerCase();lang=ms[2]==='JP'?'ja':ms[2].toLowerCase();if(lang==='cs')lang='zhs';if(lang==='ct')lang='zht'}
     msg(`Looking up “${txt}” …`);const card=await resolve(txt,setH,cn);
@@ -161,7 +162,8 @@ $('#go').onclick=async()=>{const st=$('#sterr');try{actx=new (window.AudioContex
   const lg=m=>{if(m&&m.status)st.textContent='Loading text recognition: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':'')+' …'};
   const mk=(opt,ms)=>{let w=null;const p=Tesseract.createWorker('eng',1,{logger:lg,...opt}).then(x=>w=x);return Promise.race([p,new Promise((_,r)=>setTimeout(()=>{r(new Error('timeout'));p.then(x=>x.terminate()).catch(()=>{})},ms))])};
   try{try{worker=await mk({},12000)}catch(e){st.textContent='Retrying without cache …';worker=await mk({cacheMethod:'none'},45000)}
-    await worker.setParameters({tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789,'’-•·. /"})}
+    st.textContent='Text recognition loaded. Configuring …';try{await tm(worker.setParameters({tessedit_pageseg_mode:'7'}),4000);psmOK=true}catch(e){psmOK=false}
+    st.textContent='Testing …';try{const t=document.createElement('canvas');t.width=120;t.height=40;const x=t.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,120,40);x.fillStyle='#000';x.font='24px sans-serif';x.fillText('Test',10,30);await tm(worker.recognize(t),15000)}catch(e){throw new Error('recognition test '+e.message)}}
   catch(e){st.textContent='Couldn’t load text recognition ('+(e&&e.message||e)+'). Check connection and reload.';$('#go').disabled=false;return}
   $('#start').hidden=true;place();setInterval(tick,140)};
 let torchOn=false;$('#torch').onclick=async()=>{torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){}$('#torch').setAttribute('aria-pressed',torchOn)};
