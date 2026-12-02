@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCR test</title>
+<style>body{margin:0;padding:16px;background:#141016;color:#f3ede7;font:14px/1.4 ui-monospace,Menlo,monospace}h1{font:700 22px system-ui}.ok{color:#5fd39a}.bad{color:#ff7a5a}</style></head><body>
+<h1>OCR test – screenshot this page when it says DONE</h1><div id="log"></div>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+{
+const L=document.getElementById('log');const t0=performance.now();
+const log=(m,c)=>{const d=document.createElement('div');d.textContent=((performance.now()-t0)/1000).toFixed(1)+'s '+m;if(c)d.className=c;L.appendChild(d)};
+const tm=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('TIMEOUT '+ms/1000+'s')),ms))]);
+const img=()=>{const c=document.createElement('canvas');c.width=240;c.height=60;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,240,60);x.fillStyle='#000';x.font='bold 36px sans-serif';x.fillText('Sol Ring',12,44);return c};
+log('UA: '+navigator.userAgent);
+const CORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/';
+const variants=[
+ ['A default',{}, null],
+ ['B text-only output',{}, {text:true,blocks:false,hocr:false,tsv:false}],
+ ['C non-SIMD core',{corePath:CORE+'tesseract-core-lstm.wasm.js'}, {text:true,blocks:false,hocr:false,tsv:false}],
+ ['D no cache + non-SIMD',{corePath:CORE+'tesseract-core-lstm.wasm.js',cacheMethod:'none'}, {text:true,blocks:false,hocr:false,tsv:false}],
+ ['E dataURL input',{corePath:CORE+'tesseract-core-lstm.wasm.js'}, {text:true,blocks:false,hocr:false,tsv:false},true],
+];
+(async()=>{
+ for(const [name,opt,out,useUrl] of variants){
+  log('--- '+name);let w=null,last='';
+  try{w=await tm(Tesseract.createWorker('eng',1,{...opt,logger:m=>{const s=m.status+' '+Math.round((m.progress||0)*100);if(s!==last){last=s}}}),40000);log('worker ready','ok');
+   const r=await tm(out?w.recognize(useUrl?img().toDataURL('image/png'):img(),{},out):w.recognize(img()),20000);
+   log('RESULT: "'+(r.data.text||'').trim()+'" conf '+Math.round(r.data.confidence),'ok');}
+  catch(e){log('FAIL: '+(e&&e.message||e)+' (last progress: '+last+')','bad')}
+  try{w&&await tm(w.terminate(),3000)}catch(e){}
+ }
+ log('DONE','ok');
+})();
+}
+</script></body></html>
