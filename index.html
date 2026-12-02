@@ -321,7 +321,7 @@ function crop(c,fx0,fy0,fx1,fy1,outH){const sx=c.x+c.w*fx0,sy=c.y+c.h*fy0,sw=c.w
   const im=x.getImageData(0,0,cv.width,cv.height),d=im.data;let mn=255,mx=0;const g=new Uint8ClampedArray(d.length/4);
   for(let i=0;i<g.length;i++){const y=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];g[i]=y;if(y<mn)mn=y;if(y>mx)mx=y}
   let sm=0,sq=0;for(const y of g){sm+=y;sq+=y*y}const mean=sm/g.length;cv._sd=Math.sqrt(Math.max(0,sq/g.length-mean*mean));
-  let dark=0;for(const y of g)if(y<(mn+mx)/2)dark++;const inv=dark>g.length/2,r=Math.max(1,mx-mn);
+  let dark=0,cnt=0;const cw=cv.width,r0=Math.floor(cv.height*.3),r1=Math.ceil(cv.height*.7);for(let yy=r0;yy<r1;yy++)for(let xx=0;xx<cw;xx++){cnt++;if(g[yy*cw+xx]<(mn+mx)/2)dark++}const inv=dark>cnt*.55,r=Math.max(1,mx-mn);
   for(let i=0;i<g.length;i++){let y=(g[i]-mn)*255/r;if(inv)y=255-y;d[i*4]=d[i*4+1]=d[i*4+2]=y}x.putImageData(im,0,0);return cv}
 const dcv=document.createElement('canvas'),dctx=dcv.getContext('2d',{willReadFrequently:true});
 function detectCard(){const g=cardInVideo(),vw=v.videoWidth,vh=v.videoHeight,ex=.3;const x0=Math.max(0,g.x-g.w*ex),y0=Math.max(0,g.y-g.h*ex),x1=Math.min(vw,g.x+g.w*(1+ex)),y1=Math.min(vh,g.y+g.h*(1+ex));
@@ -356,7 +356,7 @@ async function resolve(nameTxt,setHint,cnHint,strong){const lock=$('#setlock').v
   const letters=nameTxt.replace(/[^A-Za-z]/g,'').length,MIN=.6;
   if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);
     if(c&&c.object==='card'){const sc=nameScore(c.name,nameTxt);dbg('set+number candidate '+c.name+' score '+sc.toFixed(2));
-      if(sc>=.45||(strong&&letters<6)){dbg('match by set+number');return norm(c)}}}
+      if(sc>=.45||(strong&&(letters<6||sc>=.3))){dbg('match by set+number');return norm(c)}}}
   const cands=[];
   for(const q of variants(nameTxt)){let b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`+(set?`&set=${set}`:''));if(!b&&set)b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`);if(b&&b.object==='card'){cands.push(b);if(nameOK(b,nameTxt,MIN))break}}
   if(!cands.some(c=>nameOK(c,nameTxt,MIN))){const seen=new Set();for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,3)){for(const k of [w.slice(0,4),w.slice(-4)]){if(seen.has(k))continue;seen.add(k);const r=await sf(`/cards/autocomplete?q=${encodeURIComponent(k)}`);const names=(r&&r.data||[]).map(n=>[n,nameScore(n,nameTxt)]).filter(x=>x[1]>=MIN).sort((a,b)=>b[1]-a[1]);if(names.length){const c=await sf(`/cards/named?exact=${encodeURIComponent(names[0][0])}`+(set?`&set=${set}`:''))||await sf(`/cards/named?exact=${encodeURIComponent(names[0][0])}`);if(c){cands.push(c);break}}}if(cands.some(c=>nameOK(c,nameTxt,MIN)))break}}
@@ -388,7 +388,7 @@ async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,70);if(bc._sd<12)ret
   const before=ms?bt.slice(0,bt.indexOf(ms[0])+1):bt;const m=(before.match(/\d{1,4}/g)||bt.match(/\d{1,4}/g)||[]).sort((a,b)=>b.length-a.length)[0];if(m)cn=String(+m);
   return{setH,cn,lang,strong:!!(ms&&m&&m.length>=3),bt:bt.trim().replace(/\s+/g,' '),cv:bc}}
 async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');const T0=performance.now();
-  try{const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shiftR(db,-.045),shiftR(db,-.02));hyps.push(g,shiftR(g,-.045),shiftR(g,.045));
+  try{const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shiftR(db,-.045),shiftR(db,-.02),shiftR(db,.005));hyps.push(g,shiftR(g,-.045),shiftR(g,.045));
     const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break}return best})();
     const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
     const [T,B]=await Promise.all([tTask,bTask]);
