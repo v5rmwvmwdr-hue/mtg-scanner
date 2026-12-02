@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261202150323"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261202150555"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -387,11 +387,11 @@ const edhSlug=n=>String(n).split(' // ')[0].normalize('NFD').replace(/[\u0300-\u
 async function edhDeck(name,br){const key='edh:'+edhSlug(name)+':'+br;try{const c=await idb.get(key);if(c&&Date.now()-c.at<7*864e5)return c.d}catch(e){}
   let d=null;for(const u of [`https://json.edhrec.com/pages/average-decks/${edhSlug(name)}/${br}.json`,`https://json.edhrec.com/pages/average-decks/${edhSlug(name)}.json`]){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();if(j&&j.deck&&j.deck.cards){d={cmd:(j.deck.commander||[name]),cards:Object.values(j.deck.cards).flat().map(x=>[x[0],+x[1]||1]),n:j.num_decks_avg||null};break}}catch(e){}}
   try{await idb.set(key,{at:Date.now(),d})}catch(e){}return d}
-function ownScore(d){const own=ownedMap();let tot=0,have=0;for(const [n,q] of d.cards){tot+=q;have+=BASICS.test(n)?q:Math.min(q,own.get(fname(n))||0)}return{tot,have}}
+function ownScore(d){const own=ownedMap();let tot=0,have=0;for(const [n,q] of d.cards){if(BASICS.test(n))continue;tot+=q;have+=Math.min(q,own.get(fname(n))||0)}return{tot,have}}
 function renderIdeas(){const br=DB.meta.ibr||'core';$('#ibr').innerHTML=BRK.map(([k,l])=>`<button class="chip" data-ibr="${k}" aria-pressed="${br===k}">${l}</button>`).join('');$('#ibrd').textContent=(BRK.find(b=>b[0]===br)||BRK[1])[2];
   const res=(DB.meta.ideas||{})[br];if(!res){$('#ilist').innerHTML='<div class="empty">Tap the button to check every legendary creature in your collection.</div>';return}
   $('#ist2').textContent=`${res.list.length} commanders checked · ${new Date(res.at).toLocaleDateString()}`;
-  $('#ilist').innerHTML=res.list.slice().sort((a,b)=>b.have/b.tot-a.have/a.tot).map((x,i)=>{const pct=Math.round(x.have/x.tot*100);return `<div class="r" style="grid-template-columns:64px minmax(0,1fr) auto">${x.img?`<img class="thumb" style="width:64px" src="${esc(x.img)}" alt="" loading="lazy">`:'<span></span>'}<div><b>${esc(x.name)}</b><div class="meta">You own <b style="color:var(--ok)">${x.have} of ${x.tot}</b> cards (${pct}%)</div><div class="prog" style="margin:6px 0 0"><i style="width:${pct}%;background:var(--ok)"></i></div></div><button class="sm" data-ibuild="${esc(x.name)}">Build</button></div>`}).join('')||'<div class="empty">No legendary creatures with EDHREC data found in your collection.</div>'}
+  $('#ilist').innerHTML=res.list.slice().sort((a,b)=>b.have/b.tot-a.have/a.tot).map((x,i)=>{const pct=Math.round(x.have/x.tot*100);return `<div class="r" style="grid-template-columns:64px minmax(0,1fr) auto">${x.img?`<img class="thumb" style="width:64px" src="${esc(x.img)}" alt="" loading="lazy">`:'<span></span>'}<div><b>${esc(x.name)}</b><div class="meta">You own <b style="color:var(--ok)">${x.have} of ${x.tot}</b> cards (${pct}%) · basic lands not counted</div><div class="prog" style="margin:6px 0 0"><i style="width:${pct}%;background:var(--ok)"></i></div></div><button class="sm" data-ibuild="${esc(x.name)}">Build</button></div>`}).join('')||'<div class="empty">No legendary creatures with EDHREC data found in your collection.</div>'}
 $('#ibr').onclick=e=>{const b=e.target.closest('[data-ibr]');if(!b)return;DB.meta.ibr=b.dataset.ibr;save();renderIdeas()};
 $('#igo').onclick=async()=>{if(ideaBusy)return;ideaBusy=true;const br=DB.meta.ibr||'core';const b=$('#igo');b.disabled=true;const pr=$('#iprog2'),bar=pr.firstElementChild;pr.hidden=false;
   const cmds=[...new Map(Object.values(DB.cards).filter(c=>/Legendary/.test(c.type||'')&&/Creature/.test(c.type||'')||/can be your commander/i.test(c.type||'')).map(c=>[fname(c.name),c])).values()];
