@@ -57,7 +57,7 @@ textarea{width:100%;min-height:120px;margin-top:8px;font:13px/1.4 ui-monospace,M
   <div class="start" id="start"><h1>MTG Scanner</h1><p>Put a card in the frame and hold still. It's read automatically; then swap in the next card. Works best with even light and no glare.</p><button class="btn pri" id="go">Start camera</button><p class="note" id="sterr"></p></div>
 </div>
 <div class="wrap">
-  <div id="dbg" style="font:12px/1.35 ui-monospace,Menlo,monospace;color:#cfc6d2;background:#1f1a22;border:1px solid #332c37;border-radius:12px;padding:8px;margin-bottom:12px;max-height:260px;overflow:auto"><b>Debug</b> (screenshot this after a scan)</div>
+  <details style="margin-bottom:12px"><summary class="note" style="cursor:pointer;min-height:32px">Debug info</summary><div id="dbg" style="font:12px/1.35 ui-monospace,Menlo,monospace;color:#cfc6d2;background:#1f1a22;border:1px solid #332c37;border-radius:12px;padding:8px;margin-top:6px;max-height:260px;overflow:auto"><b>Debug</b></div></details>
   <div class="last" id="last" hidden><div><b id="lname"></b><div class="meta" id="lmeta"></div></div><div class="ctl"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button></div></div>
   <div class="row2">
     <input class="inp" id="setlock" placeholder="Set lock, e.g. DSK" maxlength="6" style="width:150px;text-transform:uppercase" aria-label="Only match this set">
@@ -163,13 +163,14 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');cons
     if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
     msg(`Looking up “${txt}” …`);dbg('lookup name="'+txt+'" set='+setH+' cn='+cn+(strong?' (strong)':''));const card=await resolve(txt,setH,cn,strong);dbg(card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
     if(!card){fail(s,manual,`Not found: “${txt}”. Try again or type the name.`);return}
-    lastSig=s;fails=0;lastHint='';add(card,lang);flash('hit');beep(true);msg(`✓ ${card.name} — next card`)}
+    const ck=card.set+'|'+card.cn;if(!manual&&ck===lastCardKey&&!sawGap){lastSig=s;fails=0;msg(`Already added: ${card.name}. Next card – or tap +1 for a second copy.`);return}
+    lastCardKey=ck;sawGap=false;lastSig=s;fails=0;lastHint='';add(card,lang);flash('hit');beep(true);msg(`✓ ${card.name} — next card`)}
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild();fail(s,manual,'Error: '+(e&&e.message||e))}
   finally{busy=false}}
-function fail(s,manual,t){fails++;if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
-let moveSince=0,lastHint='';function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
+function fail(s,manual,t){sawGap=true;fails++;if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
+let moveSince=0,lastHint='',lastCardKey='',sawGap=true;function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
 function tick(){if(busy||!worker||v.readyState<2||!v.videoWidth)return;const s=sig();let d=99;if(prev){d=diff(s,prev);stable=d<11?stable+1:0}prev=s;
-  if(!auto)return;if(sd(s)<10){hint('Lay a card in the frame. Title at the top.');return}
+  if(!auto)return;if(sd(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
   if(lastSig&&diff(s,lastSig)<14)return;
   if(stable<2){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<2500){hint('Hold still …');return}}
   moveSince=0;attempt(s,false)}
