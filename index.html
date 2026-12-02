@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261202101126"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -69,6 +69,9 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile .ph{display:flex;align-items:center;justify-content:center;padding:6px;font-size:12px;text-align:center;color:var(--mut)}
 .tile.foil img{box-shadow:0 0 0 2px var(--foil)}
 .q{position:absolute;top:5px;right:5px;background:rgba(15,10,14,.85);color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:1px 6px}
+.grid.l{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}.grid.s{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))!important;gap:6px!important}.grid.s .nm,.grid.s .meta{display:none}.grid.s .pr{font-size:11px}.grid.s .q{font-size:10px;padding:0 4px}
+.grid.list{display:flex!important;flex-direction:column;gap:6px}.grid.list .tile{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px}.grid.list .tile img,.grid.list .tile .ph{width:44px;grid-row:1/3}.grid.list .q{position:static;grid-column:3;grid-row:1;justify-self:end}.grid.list .nm{margin:0;grid-column:2;grid-row:1}.grid.list .meta{grid-column:2;grid-row:2}.grid.list .pr{grid-column:3;grid-row:2;justify-self:end}
+.fgrp{margin:12px 0 4px;font-weight:600;font-size:14px;color:var(--mut)}
 .tile .nm{font-size:13px;font-weight:600;line-height:1.2;margin-top:4px}
 .sum{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;color:var(--mut);font-size:14px}
 /* rows */
@@ -115,11 +118,10 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
   <details style="margin-top:14px"><summary class="note" style="cursor:pointer">Debug info</summary><div id="dbg" style="font:12px/1.35 ui-monospace,Menlo,monospace;color:#cfc6d2;max-height:240px;overflow:auto;margin-top:6px"><b>Debug</b></div></details>
 </section>
 <section id="t-coll" hidden>
-  <div class="bar"><input type="search" class="inp" id="q" placeholder="Search name, type, set …" aria-label="Search collection">
-    <select class="inp" id="sort" aria-label="Sort"><option value="val">Value ↓</option><option value="new">Newest</option><option value="name">Name A–Z</option><option value="set">Set</option><option value="cmc">Mana value</option></select>
-    <select class="inp" id="fr" aria-label="Rarity"><option value="">All rarities</option><option value="mythic">Mythic</option><option value="rare">Rare</option><option value="uncommon">Uncommon</option><option value="common">Common</option></select></div>
-  <div class="chips" id="colors"></div>
-  <div class="sum"><span id="fsum"></span><span style="display:flex;gap:6px"><button class="sm" id="foilonly" aria-pressed="false">Foils only</button><button class="sm" id="refresh">Update prices</button><button class="sm" id="cur">USD</button></span></div>
+  <div class="bar"><input type="search" class="inp" id="q" placeholder="Search name, type, set …" aria-label="Search collection"><button class="btn" id="fbtn">Filter</button><button class="btn" id="vbtn" aria-label="Change view" style="min-width:52px">▦</button></div>
+  <div class="bar"><select class="inp" id="sort" aria-label="Sort" style="flex:1"><option value="val">Price: high → low</option><option value="vala">Price: low → high</option><option value="new">Recently added</option><option value="old">Oldest added</option><option value="name">Name A → Z</option><option value="namez">Name Z → A</option><option value="set">Set & number</option><option value="cmc">Mana value</option><option value="rar">Rarity</option><option value="qty">Quantity</option><option value="tot">Total value (price × qty)</option></select></div>
+  <div class="chips" id="actf"></div>
+  <div class="sum"><span id="fsum"></span><span style="display:flex;gap:6px"><button class="sm" id="refresh">Update prices</button><button class="sm" id="cur">USD</button></span></div>
   <div class="grid" id="grid"></div><div id="more"></div>
 </section>
 <section id="t-lists" hidden>
@@ -193,19 +195,69 @@ let tab='scan';function go(t){tab=t;['scan','coll','lists','more'].forEach(x=>$(
 $$('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 
 /* ---------- collection ---------- */
-let LIM=150,fColor='';
-$('#colors').innerHTML=[['','All'],['W','W'],['U','U'],['B','B'],['R','R'],['G','G'],['M','Multi'],['C','Colorless']].map(([k,l])=>`<button class="chip" data-col="${k}" aria-pressed="${k===''}">${l}</button>`).join('');
-$('#colors').onclick=e=>{const b=e.target.closest('[data-col]');if(!b)return;fColor=b.dataset.col;$$('[data-col]').forEach(x=>x.setAttribute('aria-pressed',x===b));LIM=150;renderColl()};
-function filtered(){const q=$('#q').value.trim().toLowerCase(),r=$('#fr').value,fo=$('#foilonly').getAttribute('aria-pressed')==='true',so=$('#sort').value;
-  const a=Object.entries(DB.cards).map(([k,c])=>({k,c})).filter(({c})=>(!q||(c.name+' '+c.type+' '+c.setName+' '+c.set).toLowerCase().includes(q))&&(!r||c.rarity===r)&&(!fo||c.foil)&&(!fColor||(fColor==='C'?!c.ci:fColor==='M'?c.ci.length>1:c.ci.includes(fColor))));
-  const f={val:(x,y)=>(price(y.c)||0)-(price(x.c)||0),new:(x,y)=>(y.c.added||0)-(x.c.added||0),name:(x,y)=>x.c.name.localeCompare(y.c.name),set:(x,y)=>x.c.set.localeCompare(y.c.set)||(parseInt(x.c.cn)||0)-(parseInt(y.c.cn)||0),cmc:(x,y)=>x.c.cmc-y.c.cmc||x.c.name.localeCompare(y.c.name)}[so];return a.sort(f)}
-function renderColl(){const a=filtered();let v=0,n=0;a.forEach(({c})=>{v+=(price(c)||0)*c.qty;n+=c.qty});$('#cur').textContent=DB.meta.cur.toUpperCase();
+let LIM=150;
+const VIEWS=['m','l','s','list'],VICON={m:'▦',l:'▢',s:'▩',list:'☰'};
+const F0=()=>({colors:[],cmode:'incl',rar:[],types:[],set:'',fin:'all',minP:'',maxP:'',cmc:[],dupes:false,legend:false});
+const FF=()=>{if(!DB.meta.f)DB.meta.f=F0();return DB.meta.f};
+const TYPES=['Creature','Instant','Sorcery','Artifact','Enchantment','Planeswalker','Land','Battle'];
+const RAR={mythic:4,rare:3,uncommon:2,common:1,special:3.5,bonus:3.5};
+function applyView(){const v=DB.meta.view||'m';$('#grid').className='grid'+(v==='m'?'':' '+v);$('#vbtn').textContent=VICON[v];$('#sort').value=DB.meta.sort||'val'}
+function fCount(f){return f.colors.length+f.rar.length+f.types.length+(f.set?1:0)+(f.fin!=='all'?1:0)+(f.minP!==''?1:0)+(f.maxP!==''?1:0)+f.cmc.length+(f.dupes?1:0)+(f.legend?1:0)}
+function filtered(){const q=$('#q').value.trim().toLowerCase(),f=FF(),so=DB.meta.sort||'val';const mn=f.minP===''?null:+f.minP,mx=f.maxP===''?null:+f.maxP;
+  const a=Object.entries(DB.cards).map(([k,c])=>({k,c})).filter(({c})=>{
+    if(q&&!(c.name+' '+c.type+' '+c.setName+' '+c.set).toLowerCase().includes(q))return false;
+    if(f.colors.length){const want=f.colors.filter(x=>x!=='C'),ci=c.ci||'';if(f.colors.includes('C')&&!want.length){if(ci)return false}else if(f.cmode==='exact'){if(ci.length!==want.length||!want.every(x=>ci.includes(x)))return false}else if(f.cmode==='any'){if(!want.some(x=>ci.includes(x))&&!(f.colors.includes('C')&&!ci))return false}else{if(!want.every(x=>ci.includes(x)))return false}}
+    if(f.rar.length&&!f.rar.includes(c.rarity))return false;
+    if(f.types.length&&!f.types.some(t=>(c.type||'').includes(t)))return false;
+    if(f.legend&&!(c.type||'').includes('Legendary'))return false;
+    if(f.set&&c.set!==f.set)return false;
+    if(f.fin==='foil'&&!c.foil||f.fin==='nonfoil'&&c.foil)return false;
+    const p=price(c)||0;if(mn!=null&&p<mn)return false;if(mx!=null&&p>mx)return false;
+    if(f.cmc.length){const m=Math.min(7,Math.floor(c.cmc||0));if(!f.cmc.includes(m))return false}
+    if(f.dupes&&c.qty<2)return false;return true});
+  const P=x=>price(x.c)||0,N=(x,y)=>x.c.name.localeCompare(y.c.name);
+  const cmp={val:(x,y)=>P(y)-P(x),vala:(x,y)=>P(x)-P(y),new:(x,y)=>(y.c.added||0)-(x.c.added||0),old:(x,y)=>(x.c.added||0)-(y.c.added||0),name:N,namez:(x,y)=>N(y,x),set:(x,y)=>x.c.set.localeCompare(y.c.set)||(parseInt(x.c.cn)||0)-(parseInt(y.c.cn)||0),cmc:(x,y)=>x.c.cmc-y.c.cmc||N(x,y),rar:(x,y)=>(RAR[y.c.rarity]||0)-(RAR[x.c.rarity]||0)||P(y)-P(x),qty:(x,y)=>y.c.qty-x.c.qty||N(x,y),tot:(x,y)=>P(y)*y.c.qty-P(x)*x.c.qty}[so]||((x,y)=>P(y)-P(x));
+  return a.sort(cmp)}
+function renderActive(){const f=FF(),ch=[];const lab={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green',C:'Colorless'};
+  if(f.colors.length)ch.push(['colors',(f.cmode==='exact'?'Exactly ':f.cmode==='any'?'Any of ':'')+f.colors.map(c=>lab[c]).join('+')]);
+  f.rar.forEach(r=>ch.push(['rar:'+r,r[0].toUpperCase()+r.slice(1)]));f.types.forEach(t=>ch.push(['type:'+t,t]));if(f.legend)ch.push(['legend','Legendary']);
+  if(f.set){const c=Object.values(DB.cards).find(x=>x.set===f.set);ch.push(['set',c?c.setName:f.set.toUpperCase()])}
+  if(f.fin!=='all')ch.push(['fin',f.fin==='foil'?'Foil':'Non-foil']);if(f.minP!==''||f.maxP!=='')ch.push(['price',`${f.minP!==''?money(+f.minP):'0'} – ${f.maxP!==''?money(+f.maxP):'∞'}`]);
+  if(f.cmc.length)ch.push(['cmc','MV '+f.cmc.map(m=>m===7?'7+':m).join(', ')]);if(f.dupes)ch.push(['dupes','Duplicates']);
+  $('#actf').innerHTML=ch.map(([k,l])=>`<button class="chip" data-rmf="${esc(k)}" aria-label="Remove filter ${esc(l)}">${esc(l)} ✕</button>`).join('')+(ch.length>1?'<button class="chip" data-rmf="all">Clear all</button>':'');
+  const n=fCount(f);$('#fbtn').textContent=n?`Filter (${n})`:'Filter';$('#fbtn').classList.toggle('pri',!!n)}
+$('#actf').onclick=e=>{const b=e.target.closest('[data-rmf]');if(!b)return;const k=b.dataset.rmf,f=FF();
+  if(k==='all')DB.meta.f=F0();else if(k==='colors')f.colors=[];else if(k.startsWith('rar:'))f.rar=f.rar.filter(x=>x!==k.slice(4));else if(k.startsWith('type:'))f.types=f.types.filter(x=>x!==k.slice(5));else if(k==='legend')f.legend=false;else if(k==='set')f.set='';else if(k==='fin')f.fin='all';else if(k==='price'){f.minP='';f.maxP=''}else if(k==='cmc')f.cmc=[];else if(k==='dupes')f.dupes=false;
+  save();LIM=150;renderColl()};
+function renderColl(){applyView();renderActive();const a=filtered();let v=0,n=0;a.forEach(({c})=>{v+=(price(c)||0)*c.qty;n+=c.qty});$('#cur').textContent=DB.meta.cur.toUpperCase();
   $('#fsum').textContent=`${a.length} entries · ${n} cards · ${money(v)}`;
   if(!Object.keys(DB.cards).length){$('#grid').innerHTML='';$('#more').innerHTML='<div class="empty">No cards yet. Scan some, or import your MyCardBinder CSV under “Import”.</div>';return}
-  $('#grid').innerHTML=a.slice(0,LIM).map(({k,c})=>`<button class="tile${c.foil?' foil':''}" data-open="${esc(k)}">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:`<span class="ph">${esc(c.name)}</span>`}<span class="q">${c.qty}×</span><span class="nm">${esc(c.name)}</span><span class="meta">${esc(c.set.toUpperCase())} #${esc(c.cn)}${c.foil?' · F':''}</span><span class="pr">${esc(money(price(c)))}</span></button>`).join('');
+  const big=(DB.meta.view||'m')==='l';
+  $('#grid').innerHTML=a.slice(0,LIM).map(({k,c})=>`<button class="tile${c.foil?' foil':''}" data-open="${esc(k)}">${(big?c.imgN||c.img:c.img)?`<img src="${esc(big?c.imgN||c.img:c.img)}" alt="" loading="lazy">`:`<span class="ph">${esc(c.name)}</span>`}<span class="q">${c.qty}×</span><span class="nm">${esc(c.name)}</span><span class="meta">${esc(c.set.toUpperCase())} #${esc(c.cn)}${c.foil?' · F':''}</span><span class="pr">${esc(money(price(c)))}</span></button>`).join('');
   $('#more').innerHTML=a.length>LIM?`<div class="row2" style="justify-content:center;margin-top:12px"><button class="btn" id="morebtn">Show ${a.length-LIM} more</button></div>`:(a.length?'':'<div class="empty">Nothing found.</div>')}
-['q','sort','fr'].forEach(id=>$('#'+id).addEventListener(id==='q'?'input':'change',()=>{LIM=150;renderColl()}));
-$('#foilonly').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');renderColl()};
+$('#q').addEventListener('input',()=>{LIM=150;renderColl()});
+$('#sort').addEventListener('change',e=>{DB.meta.sort=e.target.value;save();LIM=150;renderColl()});
+$('#vbtn').onclick=()=>{const v=DB.meta.view||'m';DB.meta.view=VIEWS[(VIEWS.indexOf(v)+1)%VIEWS.length];save();renderColl()};
+function filterSheet(){const f=FF();const chip=(grp,val,lab,on)=>`<button class="chip" data-fg="${grp}" data-fv="${esc(val)}" aria-pressed="${on}">${lab}</button>`;
+  const sets=[...new Map(Object.values(DB.cards).map(c=>[c.set,c.setName])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><h2>Filter</h2>
+  <div class="fgrp">Colors (color identity)</div><div class="chips">${[['W','W'],['U','U'],['B','B'],['R','R'],['G','G'],['C','Colorless']].map(([k,l])=>chip('col',k,l,f.colors.includes(k))).join('')}</div>
+  <div class="chips">${[['incl','Including'],['exact','Exactly'],['any','Any of']].map(([k,l])=>chip('cm',k,l,f.cmode===k)).join('')}</div>
+  <div class="fgrp">Rarity</div><div class="chips">${['mythic','rare','uncommon','common'].map(r=>chip('rar',r,r[0].toUpperCase()+r.slice(1),f.rar.includes(r))).join('')}</div>
+  <div class="fgrp">Card type</div><div class="chips">${TYPES.map(t=>chip('type',t,t,f.types.includes(t))).join('')}${chip('leg','1','Legendary',f.legend)}</div>
+  <div class="fgrp">Mana value</div><div class="chips">${[0,1,2,3,4,5,6,7].map(m=>chip('cmc',m,m===7?'7+':m,f.cmc.includes(m))).join('')}</div>
+  <div class="fgrp">Finish</div><div class="chips">${[['all','All'],['foil','Foil'],['nonfoil','Non-foil']].map(([k,l])=>chip('fin',k,l,f.fin===k)).join('')}${chip('dup','1','Duplicates (2+)',f.dupes)}</div>
+  <div class="fgrp">Price (${DB.meta.cur.toUpperCase()})</div><div class="row2"><input class="inp" id="fmin" inputmode="decimal" placeholder="Min" value="${esc(f.minP)}" style="width:110px"><span>–</span><input class="inp" id="fmax" inputmode="decimal" placeholder="Max" value="${esc(f.maxP)}" style="width:110px"></div>
+  <div class="fgrp">Set</div><select class="inp" id="fset" style="width:100%"><option value="">All sets (${sets.length})</option>${sets.map(([k,n])=>`<option value="${esc(k)}"${f.set===k?' selected':''}>${esc(n)} (${esc(k.toUpperCase())})</option>`).join('')}</select>
+  <div class="row2" style="margin-top:16px"><button class="btn" id="freset">Reset</button><span style="flex:1"></span><button class="btn pri" id="fapply">Show results</button></div>`)}
+$('#fbtn').onclick=filterSheet;
+const capF=f=>{if(!$('#fmin'))return;const num=x=>{x=x.replace(',','.').trim();return x===''||isNaN(+x)?'':x};f.minP=num($('#fmin').value);f.maxP=num($('#fmax').value);f.set=$('#fset').value};
+$('#sbody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const f=FF();
+  if(b.dataset.fg){capF(f);const g=b.dataset.fg,v=b.dataset.fv,tog=(arr,x)=>arr.includes(x)?arr.filter(y=>y!==x):arr.concat([x]);
+    if(g==='col')f.colors=tog(f.colors,v);else if(g==='cm')f.cmode=v;else if(g==='rar')f.rar=tog(f.rar,v);else if(g==='type')f.types=tog(f.types,v);else if(g==='leg')f.legend=!f.legend;else if(g==='cmc')f.cmc=tog(f.cmc,+v);else if(g==='fin')f.fin=v;else if(g==='dup')f.dupes=!f.dupes;
+    save();filterSheet();return}
+  if(b.id==='freset'){DB.meta.f=F0();save();filterSheet();return}
+  if(b.id==='fapply'){capF(f);save();closeSheet()}});
 $('#cur').onclick=()=>{DB.meta.cur=DB.meta.cur==='usd'?'eur':'usd';save();renderHead();renderColl()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b){detail(b.dataset.open)}if(e.target.id==='morebtn'){LIM+=300;renderColl()}});
 
@@ -219,7 +271,7 @@ async function refreshPrices(silent){const cards=Object.values(DB.cards);if(!car
 $('#refresh').onclick=()=>refreshPrices(false);
 
 /* ---------- detail sheet ---------- */
-const sheet=$('#sheet');function openSheet(h){$('#sbody').innerHTML=h;sheet.hidden=false}function closeSheet(){sheet.hidden=true}
+const sheet=$('#sheet');function openSheet(h){$('#sbody').innerHTML=h;sheet.hidden=false}function closeSheet(){const wasF=!!$('#fapply');if(wasF)capF(FF());sheet.hidden=true;if(tab==='coll'){if(wasF){save();LIM=150}renderColl()}}
 sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('[data-close]'))closeSheet()});
 let openK=null;
 function detail(k){const c=DB.cards[k];if(!c)return;openK=k;
@@ -440,7 +492,9 @@ $('#lundo').onclick=()=>{const c=DB.cards[lastK];if(!c)return;sessN=Math.max(0,s
 
 $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=lastK,f=old.foil,l=old.lang;picker('','Which card was it?',c=>{const o=DB.cards[oldK];if(o){if(o.qty>1)o.qty--;else{delete DB.cards[oldK];const i=recent.indexOf(oldK);if(i>=0)recent.splice(i,1)}}sessN=Math.max(0,sessN-1);const k=addCard(c,f,l,1);onAdded(k,c);lastCardKey=c.set+'|'+c.cn;toast('Fixed: '+c.name)})};
 /* ---------- boot ---------- */
-(async()=>{await load();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
+async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+(async()=>{await load();checkUpdate();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
 }
 </script>
 </body></html>
