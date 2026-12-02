@@ -178,7 +178,7 @@ function toast(t,ms=2500){const e=$('#toast');e.textContent=t;e.hidden=false;cle
 const SF='https://api.scryfall.com';let lastReq=0;
 async function gate(){const w=110-(Date.now()-lastReq);if(w>0)await sleep(w);lastReq=Date.now()}
 async function sf(path){await gate();try{const r=await fetch(SF+path,{headers:{Accept:'application/json'}});const j=await r.json().catch(()=>null);return r.ok?j:null}catch(e){return null}}
-async function sfCollection(ids){await gate();const r=await fetch(SF+'/cards/collection',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifiers:ids})});if(!r.ok)throw new Error('Scryfall '+r.status);return r.json()}
+let lastCol=0;async function sfCollection(ids){for(let a=0;a<5;a++){const w=1100*(a?2**a:1)-(Date.now()-lastCol);if(w>0)await sleep(w);lastCol=Date.now();try{const r=await fetch(SF+'/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:ids})});if(r.ok)return r.json();if(r.status!==429&&r.status<500)throw new Error('Scryfall '+r.status)}catch(e){if(/Scryfall 4/.test(e.message))throw e}}throw new Error('Scryfall busy – try again in a minute')}
 function norm(j){if(!j||j.object!=='card')return null;const f=(j.card_faces||[])[0]||{},p=j.prices||{},iu=j.image_uris||f.image_uris||{};
   return{sid:j.id,name:j.name,set:j.set,setName:j.set_name||'',cn:String(j.collector_number),rarity:j.rarity||'',type:j.type_line||f.type_line||'',cmc:+j.cmc||0,ci:(j.color_identity||[]).join(''),mana:j.mana_cost||f.mana_cost||'',
     usd:num(p.usd),usdF:num(p.usd_foil??p.usd_etched),eur:num(p.eur),eurF:num(p.eur_foil),img:safeImg(iu.small),imgN:safeImg(iu.normal),uri:/^https:\/\//.test(j.scryfall_uri||'')?j.scryfall_uri:'',fin:j.finishes||[]}}
@@ -212,7 +212,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if
 /* ---------- prices ---------- */
 async function refreshPrices(silent){const cards=Object.values(DB.cards);if(!cards.length)return;const uniq=[...new Map(cards.map(c=>[c.set+'|'+c.cn,{set:c.set,collector_number:c.cn}])).values()];
   const b=$('#refresh');b.disabled=true;let done=0;const m=new Map();
-  try{for(let i=0;i<uniq.length;i+=75){const j=await sfCollection(uniq.slice(i,i+75));(j.data||[]).forEach(x=>{const n=norm(x);if(n)m.set(n.set+'|'+n.cn,n)});done=Math.min(uniq.length,i+75);if(!silent)b.textContent=`Updating ${done}/${uniq.length}`}
+  try{for(let i=0;i<uniq.length;i+=75){let j;try{j=await sfCollection(uniq.slice(i,i+75))}catch(e){continue}(j.data||[]).forEach(x=>{const n=norm(x);if(n)m.set(n.set+'|'+n.cn,n)});done=Math.min(uniq.length,i+75);if(!silent)b.textContent=`Updating ${done}/${uniq.length}`}
     for(const c of cards){const n=m.get(c.set+'|'+c.cn);if(n){c.usd=n.usd;c.usdF=n.usdF;c.eur=n.eur;c.eurF=n.eurF;if(!c.img&&n.img){c.img=n.img;c.imgN=n.imgN}}}
     DB.meta.pricesAt=Date.now();save();renderHead();if(tab==='coll')renderColl();if(!silent)toast('Prices updated')}
   catch(e){if(!silent)toast('Price update failed: '+e.message)}b.disabled=false;b.textContent='Update prices'}
@@ -294,14 +294,14 @@ async function runImport(text){const st=$('#istat'),pr=$('#iprog'),bar=pr.firstE
   pr.hidden=false;bar.style.width='0';st.textContent=`Looking up ${items.length} entries on Scryfall …`;
   const ident=it=>it.sid&&/^[0-9a-f-]{36}$/i.test(it.sid)?{id:it.sid}:(it.set&&it.cn?{set:it.set,collector_number:it.cn}:{name:it.name});
   const keyOf=id=>id.id?'id:'+id.id.toLowerCase():id.set?'sc:'+id.set+'|'+String(id.collector_number).toLowerCase():'nm:'+id.name.toLowerCase();
-  const uniq=[...new Map(items.map(it=>{const i=ident(it);return[keyOf(i),i]})).values()];const found=new Map();
-  try{for(let i=0;i<uniq.length;i+=75){const j=await sfCollection(uniq.slice(i,i+75));(j.data||[]).forEach(x=>{const n=norm(x);if(!n)return;found.set('id:'+n.sid.toLowerCase(),n);found.set('sc:'+n.set+'|'+n.cn.toLowerCase(),n);found.set('nm:'+n.name.toLowerCase(),n);n.name.split(' // ').forEach(f=>found.set('nm:'+f.toLowerCase(),n))});
-      bar.style.width=Math.round(Math.min(1,(i+75)/uniq.length)*100)+'%';st.textContent=`Looking up … ${Math.min(uniq.length,i+75)}/${uniq.length}`}}
-  catch(e){st.textContent='Scryfall lookup failed: '+e.message+'. Check connection and try again.';pr.hidden=true;return}
+  const uniq=[...new Map(items.map(it=>{const i=ident(it);return[keyOf(i),i]})).values()];const found=new Map();let failedB=0;
+  for(let i=0;i<uniq.length;i+=75){let j;try{j=await sfCollection(uniq.slice(i,i+75))}catch(e){failedB++;continue}(j.data||[]).forEach(x=>{const n=norm(x);if(!n)return;found.set('id:'+n.sid.toLowerCase(),n);found.set('sc:'+n.set+'|'+n.cn.toLowerCase(),n);found.set('nm:'+n.name.toLowerCase(),n);n.name.split(' // ').forEach(f=>found.set('nm:'+f.toLowerCase(),n))});
+      bar.style.width=Math.round(Math.min(1,(i+75)/uniq.length)*100)+'%';st.textContent=`Looking up … ${Math.min(uniq.length,i+75)}/${uniq.length} (takes ~${Math.ceil(uniq.length/75*1.2)} s)`}
+  if(failedB*75>=uniq.length){st.textContent='Scryfall is busy right now. Wait a minute and try again.';pr.hidden=true;return}
   let added=0,cards=0;const miss=[],sidKey={};
   for(const it of items){const n=found.get(keyOf(ident(it)))||found.get('nm:'+it.name.toLowerCase());if(!n){miss.push(it.name);continue}const k=addCard(n,it.foil,it.lang,it.qty);added++;cards+=it.qty;if(!sidKey[n.sid]||!it.foil)sidKey[n.sid]=k}
   let dn=0;for(const d of decks){const its={};for(const r of d.items.concat(d.commander&&!d.items.some(x=>x.sid===d.commander)?[{sid:d.commander,qty:1}]:[])){const k=sidKey[r.sid];if(k)its[k]=(its[k]||0)+r.qty}DB.lists.push({id:'l'+Date.now().toString(36)+dn,name:d.name.slice(0,80),items:its});dn++}
-  save();renderHead();pr.hidden=true;st.textContent=`Imported ${cards} cards (${added} entries)${dn?`, ${dn} deck(s)`:''}.${miss.length?` Not found: ${miss.slice(0,8).join(', ')}${miss.length>8?' …':''}`:''}`;toast('Import done');refreshPrices(true)}
+  save();renderHead();pr.hidden=true;st.textContent=(failedB?`⚠ ${failedB} batch(es) failed – import the file again later to fill gaps. `:'')+`Imported ${cards} cards (${added} entries)${dn?`, ${dn} deck(s)`:''}.${miss.length?` Not found: ${miss.slice(0,8).join(', ')}${miss.length>8?' …':''}`:''}`;toast('Import done');refreshPrices(true)}
 $('#ifile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)runImport(await f.text())};
 $('#ipaste').onclick=()=>{const t=$('#itext').value.trim();if(t)runImport(t)};
 
@@ -352,11 +352,21 @@ const nameOK=(c,ocr,min)=>c&&Math.max(nameScore(c.name,ocr),c.printed_name?nameS
 function variants(t){const w=deconf(t).replace(/[^A-Za-z',\- ]/g,' ').split(/\s+/).filter(x=>x.length>=2);const out=[];const add=a=>{const q=a.join(' ');if(q.replace(/[^a-z]/gi,'').length>=4&&!out.includes(q))out.push(q)};
   add(w);add(w.slice(1));add(w.slice(0,-1));add(w.slice(1,-1));const lw=[...w].sort((a,b)=>b.length-a.length);if(lw[0])add([lw[0]]);if(lw[1])add([lw[1]]);return out.slice(0,5)}
 const dbg=(t,el)=>{const d=$('#dbg'),r=document.createElement('div');if(el){el.style.cssText='max-width:100%;height:auto;display:block;margin:4px 0;border:1px solid #555';r.appendChild(el)}if(t){const x=document.createElement('span');x.textContent=new Date().toTimeString().slice(3,8)+' '+t;r.appendChild(x)}d.insertBefore(r,d.children[1]||null);while(d.children.length>40)d.lastChild.remove()};
-async function resolve(nameTxt,setHint,cnHint,strong){const lock=$('#setlock').value.trim().toLowerCase(),set=lock||setHint;
+let NAMES=null,TRI=null;
+async function loadNames(){try{const c=await idb.get('names');if(c&&c.list&&Date.now()-c.at<7*864e5)NAMES=c.list}catch(e){}
+  if(!NAMES){const j=await sf('/catalog/card-names');if(j&&j.data){NAMES=j.data;idb.set('names',{at:Date.now(),list:NAMES}).catch(()=>{})}}
+  if(NAMES){const T=new Map();NAMES.forEach((n,i)=>{for(const f of n.split(' // ')){const q=' '+nrm(f)+' ';for(let k=0;k<q.length-2;k++){const g=q.substr(k,3);let a=T.get(g);if(!a)T.set(g,a=[]);if(a[a.length-1]!==i)a.push(i)}}});TRI=T}}
+function localMatch(ocr){if(!TRI)return null;const q=' '+nrm(ocr)+' ';const cnt=new Map(),seen=new Set();for(let k=0;k<q.length-2;k++){const g=q.substr(k,3);if(seen.has(g))continue;seen.add(g);const a=TRI.get(g);if(!a||a.length>5000)continue;for(const i of a)cnt.set(i,(cnt.get(i)||0)+1)}
+  const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40);let best=null,bs=0;for(const [i] of top){const sc=nameScore(NAMES[i],ocr);if(sc>bs){bs=sc;best=NAMES[i]}}return best?{name:best,score:bs}:null}
+async function resolve(nameTxt,setHint,cnHint,strong,lang){const lock=$('#setlock').value.trim().toLowerCase(),set=lock||setHint;
   const letters=nameTxt.replace(/[^A-Za-z]/g,'').length,MIN=.6;
   if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);
     if(c&&c.object==='card'){const sc=nameScore(c.name,nameTxt);dbg('set+number candidate '+c.name+' score '+sc.toFixed(2));
       if(sc>=.45||(strong&&(letters<6||sc>=.3))){dbg('match by set+number');return norm(c)}}}
+  const lm=localMatch(nameTxt);if(lm)dbg('local match '+lm.name+' '+lm.score.toFixed(2));
+  if(lm&&lm.score>=MIN){const e=encodeURIComponent(lm.name);let c=set?await sf(`/cards/named?exact=${e}&set=${set}`):null;if(!c)c=await sf(`/cards/named?exact=${e}`);
+    if(c&&c.object==='card'){if(set&&cnHint&&c.set===set&&c.collector_number!==cnHint){const c2=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);if(c2&&c2.name===c.name)return norm(c2)}return norm(c)}}
+  if(TRI&&(!lang||lang==='en'))return null;
   const cands=[];
   for(const q of variants(nameTxt)){let b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`+(set?`&set=${set}`:''));if(!b&&set)b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`);if(b&&b.object==='card'){cands.push(b);if(nameOK(b,nameTxt,MIN))break}}
   if(!cands.some(c=>nameOK(c,nameTxt,MIN))){const seen=new Set();for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,3)){for(const k of [w.slice(0,4),w.slice(-4)]){if(seen.has(k))continue;seen.add(k);const r=await sf(`/cards/autocomplete?q=${encodeURIComponent(k)}`);const names=(r&&r.data||[]).map(n=>[n,nameScore(n,nameTxt)]).filter(x=>x[1]>=MIN).sort((a,b)=>b[1]-a[1]);if(names.length){const c=await sf(`/cards/named?exact=${encodeURIComponent(names[0][0])}`+(set?`&set=${set}`:''))||await sf(`/cards/named?exact=${encodeURIComponent(names[0][0])}`);if(c){cands.push(c);break}}}if(cands.some(c=>nameOK(c,nameTxt,MIN)))break}}
@@ -379,7 +389,7 @@ function renderRecent(){$('#sess').textContent=`This session: ${sessN} cards · 
 async function mkWorkers(timeout){const a=await tm(Tesseract.createWorker('eng',1,{}),timeout);await tm(a.setParameters({tessedit_pageseg_mode:'7'}),5000).catch(()=>{});const b=await tm(Tesseract.createWorker('eng',1,{}),timeout);await tm(b.setParameters({tessedit_pageseg_mode:'6'}),5000).catch(()=>{});worker=a;worker2=b}
 async function rebuild(){msg('Restarting text recognition …');for(const w of [worker,worker2]){try{await tm(w.terminate(),3000)}catch(e){}}worker=worker2=null;try{await mkWorkers(45000)}catch(e){msg('Text recognition failed. Reload the app.')}}
 let lastSeen=Date.now(),moveSince=0,lastHint='',lastCardKey='',sawGap=true,waitRemove=false,okSig=null,okAt=0,failAt=0;function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
-function fail(s,manual,t){fails++;failAt=Date.now();if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
+function fail(s,manual,t){fails++;failAt=Date.now();if(manual||fails>=6){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
 async function ocrTitle(c){const tc=crop(c,.03,.015,.84,.125,72);if(tc._sd<12)return{txt:'',conf:0,letters:0,cv:tc};const r=await tm(worker.recognize(tc),9000);const txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim();return{txt,conf:r.data.confidence||0,letters:txt.replace(/[^A-Za-z]/g,'').length,cv:tc}}
 const LG='EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH';
 async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,70);if(bc._sd<12)return null;const b=await tm(worker2.recognize(bc),9000);const bt=(b.data.text||'').toUpperCase();
@@ -389,25 +399,25 @@ async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,70);if(bc._sd<12)ret
   return{setH,cn,lang,strong:!!(ms&&m&&m.length>=3),bt:bt.trim().replace(/\s+/g,' '),cv:bc}}
 async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');const T0=performance.now();
   try{const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shiftR(db,-.045),shiftR(db,-.02),shiftR(db,.005));hyps.push(g,shiftR(g,-.045),shiftR(g,.045));
-    const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break}return best})();
+    const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999};break}}}return best})();
     const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
     const [T,B]=await Promise.all([tTask,bTask]);
     if(!T||(!T.letters&&!(B&&B.strong))){fail(s,manual,'Too dark or no card. Try “Light”.');return}
     dbg('title '+Math.round(performance.now()-T0)+'ms conf '+Math.round(T.conf)+': "'+T.txt+'" ('+hyps.length+' tries)',T.cv);if(B)dbg('bottom: "'+B.bt+'"',B.cv);
     const txt=T.txt,setH=B&&B.setH,cn=B&&B.cn,lang=B&&B.lang||'en',strong=!!(B&&B.strong);
     if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
-    msg(`Looking up “${txt}” …`);const card=await resolve(txt,setH,cn,strong);dbg((card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND')+' total '+Math.round(performance.now()-T0)+'ms');
+    msg(`Looking up “${txt}” …`);const card=await resolve(txt,setH,cn,strong,lang);dbg((card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND')+' total '+Math.round(performance.now()-T0)+'ms');
     if(!card){fail(s,manual,'Not sure which card. Hold still, avoid glare – or tap “Add by name”.');return}
     const ck=card.set+'|'+card.cn;if(!manual&&ck===lastCardKey&&!sawGap){lastSig=s;fails=0;msg(`Already added: ${card.name}. Next card – or +1 for another copy.`);return}
     lastCardKey=ck;sawGap=false;lastSig=s;fails=0;lastHint='';const k=addCard(card,foil,lang,1);onAdded(k,card);flash('hit');beep(true);waitRemove=true;okSig=s;okAt=Date.now();$('#okn').textContent=card.name;$('#okov').hidden=false;msg(`✓ ${card.name} added — next card`)}
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild();fail(s,manual,'Error: '+(e&&e.message||e))}
   finally{busy=false}}
-function tick(){if(tab!=='scan'||busy||!worker||!worker2||!track||v.readyState<2||!v.videoWidth||!sheet.hidden)return;const s=sig();if(prev){stable=diff(s,prev)<12?stable+1:0}prev=s;
+function tick(){if(tab!=='scan'||busy||!worker||!worker2||!track||v.readyState<2||!v.videoWidth||!sheet.hidden)return;const s=sig();if(prev){stable=diff(s,prev)<20?stable+1:0}prev=s;
   if(sdv(s)>=10)lastSeen=Date.now();if(auto&&Date.now()-lastSeen>90000){setScanning(false,'No card for 90 seconds.');return}
   if(waitRemove){const gone=sdv(s)<10,swapped=diff(s,okSig)>28&&stable>=1;if(Date.now()-okAt>1000&&(gone||swapped)){waitRemove=false;$('#okov').hidden=true;if(gone)sawGap=true;lastSig=gone?null:lastSig;hint('Ready — next card.')}else if(Date.now()-okAt>1200&&!$('#okov').hidden&&Date.now()-okAt>2500){$('#okov').hidden=true;hint('Take the card away, then lay down the next one.')}return}
-  if(!auto)return;if(Date.now()-failAt<900)return;if(sdv(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
+  if(!auto)return;if(Date.now()-failAt<350)return;if(sdv(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
   if(lastSig&&diff(s,lastSig)<14)return;
-  if(stable<1){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<1200){hint('Hold still …');return}}
+  if(stable<1){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<500){hint('Hold still …');return}}
   moveSince=0;attempt(s,false)}
 async function startCam(){const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
   try{const cap=track.getCapabilities&&track.getCapabilities();if(cap&&cap.torch)$('#torch').hidden=false}catch(e){}try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}torchOn=false;$('#torch').setAttribute('aria-pressed',false)}
@@ -430,7 +440,7 @@ $('#lundo').onclick=()=>{const c=DB.cards[lastK];if(!c)return;sessN=Math.max(0,s
 
 $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=lastK,f=old.foil,l=old.lang;picker('','Which card was it?',c=>{const o=DB.cards[oldK];if(o){if(o.qty>1)o.qty--;else{delete DB.cards[oldK];const i=recent.indexOf(oldK);if(i>=0)recent.splice(i,1)}}sessN=Math.max(0,sessN-1);const k=addCard(c,f,l,1);onAdded(k,c);lastCardKey=c.set+'|'+c.cn;toast('Fixed: '+c.name)})};
 /* ---------- boot ---------- */
-(async()=>{await load();renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
+(async()=>{await load();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
 }
 </script>
 </body></html>
