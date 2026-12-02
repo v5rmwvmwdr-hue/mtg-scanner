@@ -158,8 +158,11 @@ $('#go').onclick=async()=>{const st=$('#sterr');try{actx=new (window.AudioContex
     try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}}
   catch(e){st.textContent='Camera blocked. Allow camera access for this site in Settings → Safari → Camera, then reload.';return}
   st.textContent='Loading text recognition (first time ~10 s) …';$('#go').disabled=true;
-  try{worker=await Tesseract.createWorker('eng',1,{});await worker.setParameters({tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789,'’-•·. /"})}
-  catch(e){st.textContent='Couldn’t load text recognition. Check connection and reload.';$('#go').disabled=false;return}
+  const lg=m=>{if(m&&m.status)st.textContent='Loading text recognition: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':'')+' …'};
+  const mk=(opt,ms)=>{let w=null;const p=Tesseract.createWorker('eng',1,{logger:lg,...opt}).then(x=>w=x);return Promise.race([p,new Promise((_,r)=>setTimeout(()=>{r(new Error('timeout'));p.then(x=>x.terminate()).catch(()=>{})},ms))])};
+  try{try{worker=await mk({},12000)}catch(e){st.textContent='Retrying without cache …';worker=await mk({cacheMethod:'none'},45000)}
+    await worker.setParameters({tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789,'’-•·. /"})}
+  catch(e){st.textContent='Couldn’t load text recognition ('+(e&&e.message||e)+'). Check connection and reload.';$('#go').disabled=false;return}
   $('#start').hidden=true;place();setInterval(tick,140)};
 let torchOn=false;$('#torch').onclick=async()=>{torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){}$('#torch').setAttribute('aria-pressed',torchOn)};
 $('#auto').onclick=()=>{auto=!auto;$('#auto').textContent='Auto: '+(auto?'on':'off')};
