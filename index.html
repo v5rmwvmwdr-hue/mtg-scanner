@@ -146,12 +146,16 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');
     const ms=bt.match(/\b([A-Z][A-Z0-9]{2,4})\s*[•·.*\-]?\s*(EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH)\b/);if(ms){setH=ms[1].toLowerCase();lang=ms[2]==='JP'?'ja':ms[2].toLowerCase();if(lang==='cs')lang='zhs';if(lang==='ct')lang='zht'}
     msg(`Looking up “${txt}” …`);const card=await resolve(txt,setH,cn);
     if(!card){fail(s,manual,`Not found: “${txt}”. Try again or type the name.`);return}
-    lastSig=s;fails=0;add(card,lang);flash('hit');beep(true);msg(`✓ ${card.name} — next card`)}
+    lastSig=s;fails=0;lastHint='';add(card,lang);flash('hit');beep(true);msg(`✓ ${card.name} — next card`)}
   catch(e){fail(s,manual,'Network or OCR error. Check connection.')}
   finally{busy=false}}
 function fail(s,manual,t){fails++;if(manual||fails>=3){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
-function tick(){if(busy||!worker||v.readyState<2||!v.videoWidth)return;const s=sig();if(prev){const d=diff(s,prev);stable=d<5?stable+1:0}prev=s;
-  if(!auto||stable<3)return;if(sd(s)<14)return;if(lastSig&&diff(s,lastSig)<16)return;attempt(s,false)}
+let moveSince=0,lastHint='';function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
+function tick(){if(busy||!worker||v.readyState<2||!v.videoWidth)return;const s=sig();let d=99;if(prev){d=diff(s,prev);stable=d<11?stable+1:0}prev=s;
+  if(!auto)return;if(sd(s)<10){hint('Lay a card in the frame. Title at the top.');return}
+  if(lastSig&&diff(s,lastSig)<14)return;
+  if(stable<2){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<2500){hint('Hold still …');return}}
+  moveSince=0;attempt(s,false)}
 
 /* ---------- start ---------- */
 $('#go').onclick=async()=>{const st=$('#sterr');try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
