@@ -324,13 +324,15 @@ const qn=s=>String(s).replace(/["\\]/g,'');
 const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
 const toks=t=>String(t).toLowerCase().replace(/[^a-z' ]/g,' ').split(/\s+/).filter(w=>w.length>=2);
 function similar(name,ocr){const A=toks(name),B=toks(ocr);if(!A.length||!B.length)return false;for(const w of A){if(w.length<3)continue;if(B.some(x=>lev(w,x)<=Math.max(1,Math.floor(w.length/3))))return true}return false}
-const nrm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
-function nameScore(name,ocr){const O=nrm(ocr).split(' ').filter(Boolean);if(!O.length)return 0;let best=0;
+const deconf=t=>String(t).replace(/(?<=[A-Za-z])[1|!](?=[A-Za-z]|\b)|(?<=\b)[1|](?=[A-Za-z])/g,'l').replace(/(?<=[A-Za-z])0|0(?=[A-Za-z])/g,'o').replace(/(?<=[A-Za-z])5|5(?=[A-Za-z])/g,'s');
+const nrm=t=>deconf(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function nameScore(name,ocr){const O=nrm(ocr).split(' ').filter(Boolean);if(!O.length)return 0;let best=0;const tot=O.join('').length;
   for(const face of String(name).split(' // ')){const n=nrm(face);if(!n)continue;
-    for(let i=0;i<O.length;i++)for(let j=i+1;j<=Math.min(O.length,i+8);j++){const w=O.slice(i,j).join(' ');const sc=1-lev(n,w)/Math.max(n.length,w.length);if(sc>best)best=sc}}
+    for(let i=0;i<O.length;i++)for(let j=i+1;j<=Math.min(O.length,i+8);j++){const w=O.slice(i,j).join(' ');let sc=1-lev(n,w)/Math.max(n.length,w.length);if(w.length>=9&&w.length<n.length){const p=n.slice(0,w.length+1);sc=Math.max(sc,.95*(1-lev(p,w)/Math.max(p.length,w.length)))}sc*=Math.min(1,(w.replace(/ /g,'').length/tot)/.85);sc*=Math.sqrt(tokScore(n,O,tot));if(sc>best)best=sc}}
   return best}
+function tokScore(n,O,tot){const N=n.split(' ').filter(Boolean),nl=N.join('').length;let hn=0;const used=new Set();for(const w of N){const k=O.findIndex((x,i)=>!used.has(i)&&lev(w,x)<=Math.floor(w.length/3));if(k>=0){used.add(k);hn+=w.length}}let ho=0;used.forEach(i=>ho+=O[i].length);return Math.sqrt((hn/nl)*(ho/tot))}
 const nameOK=(c,ocr,min)=>c&&Math.max(nameScore(c.name,ocr),c.printed_name?nameScore(c.printed_name,ocr):0)>=min;
-function variants(t){const w=String(t).replace(/[^A-Za-z',\- ]/g,' ').split(/\s+/).filter(x=>x.length>=2);const out=[];const add=a=>{const q=a.join(' ');if(q.replace(/[^a-z]/gi,'').length>=4&&!out.includes(q))out.push(q)};
+function variants(t){const w=deconf(t).replace(/[^A-Za-z',\- ]/g,' ').split(/\s+/).filter(x=>x.length>=2);const out=[];const add=a=>{const q=a.join(' ');if(q.replace(/[^a-z]/gi,'').length>=4&&!out.includes(q))out.push(q)};
   add(w);add(w.slice(1));add(w.slice(0,-1));add(w.slice(1,-1));const lw=[...w].sort((a,b)=>b.length-a.length);if(lw[0])add([lw[0]]);if(lw[1])add([lw[1]]);return out.slice(0,5)}
 const dbg=(t,el)=>{const d=$('#dbg'),r=document.createElement('div');if(el){el.style.cssText='max-width:100%;height:auto;display:block;margin:4px 0;border:1px solid #555';r.appendChild(el)}if(t){const x=document.createElement('span');x.textContent=new Date().toTimeString().slice(3,8)+' '+t;r.appendChild(x)}d.insertBefore(r,d.children[1]||null);while(d.children.length>40)d.lastChild.remove()};
 async function resolve(nameTxt,setHint,cnHint,strong){const lock=$('#setlock').value.trim().toLowerCase(),set=lock||setHint;
@@ -340,6 +342,7 @@ async function resolve(nameTxt,setHint,cnHint,strong){const lock=$('#setlock').v
       if(sc>=.45||(strong&&letters<6)){dbg('match by set+number');return norm(c)}}}
   const cands=[];
   for(const q of variants(nameTxt)){let b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`+(set?`&set=${set}`:''));if(!b&&set)b=await sf(`/cards/named?fuzzy=${encodeURIComponent(q)}`);if(b&&b.object==='card'){cands.push(b);if(nameOK(b,nameTxt,MIN))break}}
+  if(!cands.some(c=>nameOK(c,nameTxt,MIN))){const seen=new Set();for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,3)){for(const k of [w.slice(0,4),w.slice(-4)]){if(seen.has(k))continue;seen.add(k);const r=await sf(`/cards/autocomplete?q=${encodeURIComponent(k)}`);const names=(r&&r.data||[]).map(n=>[n,nameScore(n,nameTxt)]).filter(x=>x[1]>=MIN).sort((a,b)=>b[1]-a[1]);if(names.length){const c=await sf(`/cards/named?exact=${encodeURIComponent(names[0][0])}`+(set?`&set=${set}`:''))||await sf(`/cards/named?exact=${encodeURIComponent(names[0][0])}`);if(c){cands.push(c);break}}}if(cands.some(c=>nameOK(c,nameTxt,MIN)))break}}
   if(set){for(const w of toks(nameTxt).filter(x=>x.length>=4).sort((a,b)=>b.length-a.length).slice(0,2)){const r=await sf(`/cards/search?unique=prints&q=${encodeURIComponent(w.slice(0,Math.max(4,w.length-2))+' e:'+set)}`);(r&&r.data||[]).forEach(x=>cands.push(x))}}
   let best=null,bs=0;for(const c of cands){const sc=Math.max(nameScore(c.name,nameTxt),c.printed_name?nameScore(c.printed_name,nameTxt):0);if(sc>bs){bs=sc;best=c}}
   dbg('best candidate '+(best?best.name+' score '+bs.toFixed(2):'none'));
