@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261203104000"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261203105500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -296,11 +296,12 @@ sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('[data-
 let openK=null;
 function detail(k){const c=DB.cards[k];if(!c)return;openK=k;
   const lo=DB.lists.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
-  openSheet(`<button class="x" data-close aria-label="Close">×</button><div class="dhead">${c.imgN||c.img?`<img src="${esc(c.imgN||c.img)}" alt="">`:'<span></span>'}<div><h2>${esc(c.name)}</h2><div class="meta">${esc(c.setName)} · ${esc(c.set.toUpperCase())} #${esc(c.cn)} · ${esc(c.rarity)}</div><div class="meta">${esc(c.type)}</div>
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><div class="dhead">${c.imgN||c.img?`<img src="${esc(c.imgN||c.img)}" alt="">`:'<span></span>'}<div><h2>${esc(c.name)}</h2><div class="meta">${esc(c.setName)} · ${esc(c.set.toUpperCase())} #${esc(c.cn)} · ${esc(c.rarity)}</div><div class="meta">${esc(c.type)}</div><div id="drank" style="margin:6px 0 2px"></div>
     <div class="kv"><span>USD</span><span>${esc(c.usd!=null?fmt.usd.format(c.usd):'–')} / F ${esc(c.usdF!=null?fmt.usd.format(c.usdF):'–')}</span><span>EUR</span><span>${esc(c.eur!=null?fmt.eur.format(c.eur):'–')} / F ${esc(c.eurF!=null?fmt.eur.format(c.eurF):'–')}</span><span>Holding</span><span>${esc(money((price(c)||0)*c.qty))}</span></div></div></div>
     <div class="row2" style="margin-top:14px"><span class="step"><button data-dq="-1" aria-label="fewer">−</button><span>${c.qty}</span><button data-dq="1" aria-label="more">+</button></span><button class="sm" data-dfoil aria-pressed="${c.foil}">Foil</button><button class="sm" data-dver>Other printing</button></div>
     ${lo?`<div class="note" style="margin:10px 0 4px">Add this card to a deck yourself (optional):</div><div class="row2"><select class="inp" id="dl" aria-label="Deck" onchange="this.nextElementSibling.disabled=!this.value"><option value="" selected>Choose deck …</option>${lo}</select><button class="sm" data-dadd disabled>Add to deck</button></div>`:'<div class="note" style="margin-bottom:10px">Create a deck/list under “Decks” to add cards.</div>'}
-    <div class="row2">${c.uri?`<a class="note" href="${esc(c.uri)}" target="_blank" rel="noopener" style="color:var(--acc)">View on Scryfall</a>`:''}<span style="flex:1"></span><button class="sm" data-ddel>Delete</button></div><div class="note" id="dst"></div>`)}
+    <div class="row2">${c.uri?`<a class="note" href="${esc(c.uri)}" target="_blank" rel="noopener" style="color:var(--acc)">View on Scryfall</a>`:''}<span style="flex:1"></span><button class="sm" data-ddel>Delete</button></div><div class="note" id="dst"></div>`);
+  setRanks(c.set).then(d=>{if(!d||openK!==k)return;const i=d.list.indexOf(fname(c.name));const el=$('#drank');if(i>=0&&el)el.innerHTML=`<span class="tip rank" style="display:inline-block;font-size:13px">#${i+1} most valuable in ${esc(d.name)}</span>`}).catch(()=>{})}
 function rekey(oldK,patch){const c={...DB.cards[oldK],...patch};const nk=kOf(c,c.foil,c.lang);if(nk===oldK){DB.cards[oldK]=c;save();return oldK}
   const ex=DB.cards[nk];if(ex)ex.qty+=c.qty;else DB.cards[nk]=c;delete DB.cards[oldK];for(const l of DB.lists){if(l.items&&l.items[oldK]){l.items[nk]=(l.items[nk]||0)+l.items[oldK];delete l.items[oldK]}}save();return nk}
 $('#sbody').addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!openK)return;const D=t.dataset,c=DB.cards[openK];if(!c)return;
