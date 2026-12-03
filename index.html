@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261202212450"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261203102835"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -52,6 +52,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @keyframes pop{from{transform:scale(1.08);opacity:0}to{transform:none;opacity:1}}
 .pill.scan[aria-pressed=true]{background:#1f7a4d;border-color:#2fa36a;color:#fff}.pill.scan[aria-pressed=false]{background:rgba(15,10,14,.75);color:#ccc}
 .pausedov{position:absolute;inset:0;z-index:3;background:rgba(20,12,18,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+.okx{display:flex;flex-direction:column;gap:6px;align-items:center;margin:4px 0}.tip{border-radius:10px;padding:5px 10px;font-size:14px;font-weight:600;line-height:1.25}.tip.rank{background:#ffd36b;color:#2a1a00}.tip.need{background:var(--acc);color:#1a0d06}.tip.edh{background:#6fb7ff;color:#081a2c}#lx{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#lx .tip{font-size:12px;padding:3px 8px}
 .start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:3;background:var(--band);padding:20px;text-align:center}
 .start p{max-width:420px;color:#e9d9d2;margin:0}
 .last{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
@@ -107,13 +108,13 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
   <div class="stage" id="stage">
     <video id="v" playsinline muted autoplay></video>
     <div class="guide" id="guide"></div>
-    <div class="hud"><button class="pill scan" id="auto" aria-pressed="true">● Scanning</button><span style="display:flex;gap:8px"><button class="pill" id="foil" aria-pressed="false">Foil</button><button class="pill" id="torch" hidden>Light</button></span></div>
+    <div class="hud"><button class="pill scan" id="auto" aria-pressed="true">● Scanning</button><span style="display:flex;gap:8px"><button class="pill" id="tips" aria-pressed="true">Tips</button><button class="pill" id="foil" aria-pressed="false">Foil</button><button class="pill" id="torch" hidden>Light</button></span></div>
     <div class="pausedov" id="pausedov" hidden><div class="big" style="font-size:30px">Scanning paused</div><div class="note" id="pausewhy" style="color:#e9d9d2"></div><button class="btn pri" id="resume">Resume scanning</button></div>
-    <div class="okov" id="okov" hidden><div class="okc">✓</div><div class="okn" id="okn"></div><div class="okh">Take the card away</div></div>
+    <div class="okov" id="okov" hidden><div class="okc">✓</div><div class="okn" id="okn"></div><div class="okx" id="okx"></div><div class="okh">Take the card away</div></div>
     <div class="msg" id="msg">Lay a card in the frame. Title at the top.</div>
     <div class="start" id="start"><h2 style="font-size:36px">Scan cards</h2><p>Lay a card in the frame and hold still. It’s added to your collection automatically, then swap in the next card.</p><button class="btn pri" id="go">Start camera</button><p class="note" id="sterr"></p></div>
   </div>
-  <div class="last" id="last" hidden><img id="limg" alt=""><div><b id="lname"></b><div class="meta" id="lmeta"></div></div><div style="display:flex;gap:6px;grid-column:1/-1;justify-content:flex-end"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button><button class="sm" id="lfix">Wrong?</button></div></div>
+  <div class="last" id="last" hidden><img id="limg" alt=""><div><b id="lname"></b><div class="meta" id="lmeta"></div><div id="lx"></div></div><div style="display:flex;gap:6px;grid-column:1/-1;justify-content:flex-end"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button><button class="sm" id="lfix">Wrong?</button></div></div>
   <div class="row2">
     <input class="inp" id="setlock" placeholder="Set lock, e.g. DSK" maxlength="6" style="width:150px;text-transform:uppercase" aria-label="Only match this set">
     <button class="btn" id="snap">Scan now</button>
@@ -525,7 +526,26 @@ function beep(ok){try{if(!actx)return;if(actx.state!=='running')actx.resume();co
 function haptic(n){try{if(navigator.vibrate&&navigator.vibrate(n>1?[30,60,30]:60))return}catch(e){}const l=$('#hap');for(let i=0;i<n;i++)setTimeout(()=>{try{l.click()}catch(e){}},i*120)}
 const msg=t=>$('#msg').textContent=t;
 function flash(c){guide.className='guide '+c;if(c!=='busy')setTimeout(()=>{if(!busy)guide.className='guide'},700)}
-function onAdded(k,card){lastK=k;const c=DB.cards[k];sessN++;sessV+=price(c)||0;recent.unshift(k);if(recent.length>8)recent.pop();showLast();renderRecent();renderHead()}
+function onAdded(k,card){lastK=k;const c=DB.cards[k];sessN++;sessV+=price(c)||0;recent.unshift(k);if(recent.length>8)recent.pop();showLast();renderRecent();renderHead();showTips(k,c)}
+/* ---- scan tips: set rank + deck fit ---- */
+const rankCache=new Map(),edhSets=new Map();let tipSeq=0;
+async function setRanks(set){if(rankCache.has(set))return rankCache.get(set);const p=(async()=>{const key='rank:'+set;try{const c=await idb.get(key);if(c&&Date.now()-c.at<3*864e5)return c.d}catch(e){}
+  let j=await sf(`/cards/search?unique=cards&order=usd&dir=desc&q=${encodeURIComponent(`e:${set} -is:boosterfun -is:promo`)}`);if(!j||!j.data||!j.data.length)j=await sf(`/cards/search?unique=cards&order=usd&dir=desc&q=${encodeURIComponent(`e:${set}`)}`);
+  const d=j&&j.data?{name:(j.data[0]&&j.data[0].set_name)||set.toUpperCase(),list:j.data.filter(x=>x.prices&&(x.prices.usd||x.prices.usd_foil)).slice(0,50).map(x=>fname(x.name))}:null;try{await idb.set(key,{at:Date.now(),d})}catch(e){}return d})();rankCache.set(set,p);return p}
+const cmdOf=l=>{const c=l.cards.find(x=>/Legendary Creature/.test(x.type||''))||l.cards.find(x=>/can be your commander/i.test(x.type||''));return c&&c.name};
+async function edhSetFor(name){const k=fname(name);if(edhSets.has(k))return edhSets.get(k);const p=edhDeck(name,DB.meta.ibr||'core').then(d=>d?new Set(d.cards.map(x=>fname(x[0]))):null).catch(()=>null);edhSets.set(k,p);return p}
+function prefetchTips(){if(DB.meta.tips===false)return;for(const l of DB.lists){if(l.format==='commander'){const n=cmdOf(l);if(n)edhSetFor(n)}}}
+async function showTips(k,c){const my=++tipSeq;$('#okx').innerHTML='';$('#lx').innerHTML='';if(DB.meta.tips===false||!c)return;const tips=[];const nm=fname(c.name);
+  // decks that list this card and still need it
+  const dm=demandMap(),own=ownedMap().get(nm)||0,e=dm.get(nm);
+  if(e&&!BASICS.test(c.name)&&own<=e.tot){const ds=[...new Set(e.decks.map(d=>d[1]))];tips.push(['need','🧩 Needed in '+ds.slice(0,2).join(', ')+(ds.length>2?' +'+(ds.length-2):'')])}
+  const render=()=>{if(my!==tipSeq)return;const h=tips.map(([t,x])=>`<span class="tip ${t}">${esc(x)}</span>`).join('');$('#okx').innerHTML=h;$('#lx').innerHTML=h};render();
+  // EDHREC picks for my commander decks (not already in that deck)
+  const listed=new Set(e?e.decks.map(d=>d[0]):[]);const picks=[];
+  for(const l of DB.lists){if(l.format!=='commander'||listed.has(l.id))continue;const n=cmdOf(l);if(!n||fname(n)===nm)continue;const st=await edhSetFor(n);if(st&&st.has(nm))picks.push(l.name)}
+  if(picks.length){tips.push(['edh','💡 EDHREC pick for '+picks.slice(0,2).join(', ')+(picks.length>2?' +'+(picks.length-2):'')]);render()}
+  // set rank (normal version, top 50)
+  const r=await setRanks(c.set);if(r){const i=r.list.indexOf(nm);if(i>=0){tips.unshift(['rank',`#${i+1} most valuable in ${r.name}`]);render()}}}
 function showLast(){const c=DB.cards[lastK];$('#last').hidden=!c;if(!c)return;$('#limg').src=c.img||'';$('#lname').textContent=c.name;$('#lmeta').textContent=`${c.set.toUpperCase()} #${c.cn}${c.foil?' · Foil':''}${c.lang!=='en'?' · '+c.lang.toUpperCase():''} · ${money(price(c))} · ${c.qty}× in collection`}
 function renderRecent(){$('#sess').textContent=`This session: ${sessN} cards · ${money(sessV)}`;
   $('#recent').innerHTML=[...new Set(recent)].map(k=>DB.cards[k]?`<div class="r" data-open="${esc(k)}">${DB.cards[k].img?`<img class="thumb" src="${esc(DB.cards[k].img)}" alt="">`:'<span></span>'}<div><b>${esc(DB.cards[k].name)}</b><div class="meta">${esc(DB.cards[k].set.toUpperCase())} #${esc(DB.cards[k].cn)}${DB.cards[k].foil?' · Foil':''}</div></div><span class="pr">${esc(money(price(DB.cards[k])))}</span></div>`:'').join('')}
@@ -572,10 +592,11 @@ $('#go').onclick=async()=>{const st=$('#sterr');try{if(navigator.audioSession)na
   st.textContent='Loading text recognition …';$('#go').disabled=true;
   try{try{await mkWorkers(20000)}catch(e){st.textContent='Retrying …';await mkWorkers(45000)}}
   catch(e){st.textContent='Couldn’t load text recognition ('+(e&&e.message||e)+'). Reload.';$('#go').disabled=false;return}
-  $('#start').hidden=true;place();lastSeen=Date.now();setInterval(tick,100)};
+  $('#start').hidden=true;place();lastSeen=Date.now();setInterval(tick,100);prefetchTips()};
 $('#resume').onclick=()=>setScanning(true);
 let torchOn=false;$('#torch').onclick=async()=>{torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){}$('#torch').setAttribute('aria-pressed',torchOn)};
 $('#auto').onclick=()=>{if(worker)setScanning(!auto)};
+$('#tips').onclick=()=>{DB.meta.tips=DB.meta.tips===false;save();$('#tips').setAttribute('aria-pressed',DB.meta.tips!==false);if(DB.meta.tips!==false)prefetchTips();else{$('#okx').innerHTML='';$('#lx').innerHTML=''}};
 $('#foil').onclick=()=>{foil=!foil;$('#foil').setAttribute('aria-pressed',foil)};
 $('#snap').onclick=()=>{waitRemove=false;$('#okov').hidden=true;if(!busy&&worker&&track&&v.videoWidth)attempt(sig(),true);else if(!worker)toast('Start the camera first')};
 $('#lplus').onclick=()=>{const c=DB.cards[lastK];if(c){c.qty++;sessN++;sessV+=price(c)||0;save();showLast();renderRecent();renderHead()}};
@@ -585,7 +606,7 @@ $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=last
 /* ---------- boot ---------- */
 async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
-(async()=>{await load();checkUpdate();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
+(async()=>{await load();$('#tips').setAttribute('aria-pressed',DB.meta.tips!==false);checkUpdate();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
 }
 </script>
 </body></html>
