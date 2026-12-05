@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261203110500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261204230500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -545,7 +545,7 @@ async function showTips(k,c){const my=++tipSeq;$('#okx').innerHTML='';$('#lx').i
   if(e&&!BASICS.test(c.name)&&own<=e.tot){const ds=[...new Set(e.decks.map(d=>d[1]))];tips.push(['need','🧩 Needed in '+ds.slice(0,2).join(', ')+(ds.length>2?' +'+(ds.length-2):'')])}
   const render=()=>{if(my!==tipSeq)return;const h=tips.map(([t,x])=>`<span class="tip ${t}">${esc(x)}</span>`).join('');$('#okx').innerHTML=h;$('#lx').innerHTML=h};render();
   // EDHREC picks for my commander decks (not already in that deck)
-  const listed=new Set(e?e.decks.map(d=>d[0]):[]);const picks=[];
+  const listed=new Set(e?e.decks.map(d=>d[0]):[]);const picks=[];if(BASICS.test(c.name)||/Basic Land/.test(c.type||''))return;
   for(const l of DB.lists){if(l.format!=='commander'||listed.has(l.id))continue;const n=cmdOf(l);if(!n||fname(n)===nm)continue;const st=await edhSetFor(n);if(st&&st.has(nm))picks.push(l.name)}
   if(picks.length){tips.push(['edh','💡 EDHREC pick for '+picks.slice(0,2).join(', ')+(picks.length>2?' +'+(picks.length-2):'')]);render()}
   // set rank (normal version, top 50)
