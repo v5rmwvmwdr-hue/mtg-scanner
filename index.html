@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261204235500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261205220000"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -55,6 +55,9 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .okx{display:flex;flex-direction:column;gap:6px;align-items:center;margin:4px 0}.tip{border-radius:10px;padding:5px 10px;font-size:14px;font-weight:600;line-height:1.25}.tip.rank{background:#ffd36b;color:#2a1a00}.tip.need{background:var(--acc);color:#1a0d06}.tip.edh{background:#6fb7ff;color:#081a2c}#lx{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#lx .tip{font-size:12px;padding:3px 8px}
 .start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:3;background:var(--band);padding:20px;text-align:center}
 .start p{max-width:420px;color:#e9d9d2;margin:0}
+.stc{position:absolute;left:0;right:0;bottom:70px;text-align:center;z-index:2;pointer-events:none;display:none}.stc b{font:800 56px/1 system-ui;color:#fff;text-shadow:0 2px 10px #000}.stc span{display:block;font:600 15px/1.2 system-ui;color:#fff;text-shadow:0 1px 6px #000;margin-top:4px}
+body.station .stc{display:block}body.station #last,body.station .sum,body.station #recent,body.station #snap,body.station #addname{display:none!important}
+#stp .r{cursor:pointer}#stp .r.uns{border-color:var(--acc)}.stbig{font:800 26px/1.2 system-ui;margin:4px 0 10px}
 .last{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
 .last img,.thumb{width:52px;aspect-ratio:63/88;border-radius:5px;object-fit:cover;background:#2a242d;display:block}
 .last b{font-size:17px}
@@ -111,7 +114,7 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
     <div class="hud"><button class="pill scan" id="auto" aria-pressed="true">● Scanning</button><span style="display:flex;gap:8px"><button class="pill" id="tips" aria-pressed="true">Tips</button><button class="pill" id="foil" aria-pressed="false">Foil</button><button class="pill" id="torch" hidden>Light</button></span></div>
     <div class="pausedov" id="pausedov" hidden><div class="big" style="font-size:30px">Scanning paused</div><div class="note" id="pausewhy" style="color:#e9d9d2"></div><button class="btn pri" id="resume">Resume scanning</button></div>
     <div class="okov" id="okov" hidden><div class="okc">✓</div><div class="okn" id="okn"></div><div class="okx" id="okx"></div><div class="okh">Take the card away</div></div>
-    <div class="msg" id="msg">Lay a card in the frame. Title at the top.</div>
+    <div class="stc" id="stc"><b id="stcn">0</b><span id="stcl"></span></div><div class="msg" id="msg">Lay a card in the frame. Title at the top.</div>
     <div class="start" id="start"><h2 style="font-size:36px">Scan cards</h2><p>Lay a card in the frame and hold still. It’s added to your collection automatically, then swap in the next card.</p><button class="btn pri" id="go">Start camera</button><p class="note" id="sterr"></p></div>
   </div>
   <div class="last" id="last" hidden><img id="limg" alt=""><div><b id="lname"></b><div class="meta" id="lmeta"></div><div id="lx"></div></div><div style="display:flex;gap:6px;grid-column:1/-1;justify-content:flex-end"><button class="sm" id="lplus">+1</button><button class="sm" id="lundo">Undo</button><button class="sm" id="lfix">Wrong?</button></div></div>
@@ -119,6 +122,15 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
     <input class="inp" id="setlock" placeholder="Set lock, e.g. DSK" maxlength="6" style="width:150px;text-transform:uppercase" aria-label="Only match this set">
     <button class="btn" id="snap">Scan now</button>
     <button class="btn" id="addname">Add by name</button>
+    <button class="btn" id="stbtn">Station mode</button>
+  </div>
+  <div id="stp" hidden>
+    <div class="stbig"><span id="stn">0 cards</span> <span class="meta" id="stv"></span></div>
+    <div class="row2"><button class="btn" id="stundo" style="flex:1">↶ Undo last</button><button class="btn" id="stscan">Scan now</button></div>
+    <div class="row2"><label class="note" for="lens">Lens</label><select class="inp" id="lens" style="flex:1"><option value="">Auto</option></select><label class="note" for="stz">Frame</label><select class="inp" id="stz"><option value="1">100%</option><option value=".9">90%</option><option value=".8">80%</option><option value=".7">70%</option><option value=".6">60%</option></select></div>
+    <div class="note" style="margin:0 0 8px">Drop one card at a time and wait for the beep. High beep = recognized, two low beeps = not recognized (take that card out). Cards land here first; nothing goes into your collection until you tap “Add all”.</div>
+    <div class="rows" id="stlist"></div>
+    <div class="row2" style="margin-top:10px"><button class="btn pri" id="stcommit" style="flex:1">Add all to collection</button><button class="btn" id="stclear">Discard all</button></div>
   </div>
   <div class="sum"><span id="sess">This session: 0 cards</span></div>
   <div class="rows" id="recent"></div>
@@ -455,8 +467,8 @@ $('#ipaste').onclick=()=>{const t=$('#itext').value.trim();if(t)runImport(t)};
 
 /* ---------- scanner ---------- */
 const v=$('#v'),stage=$('#stage'),guide=$('#guide');
-let worker2=null,worker=null,auto=true,foil=false,busy=false,prev=null,lastSig=null,stable=0,fails=0,lastK=null,track=null,actx=null,sessN=0,sessV=0;const recent=[];
-function gRect(){const W=stage.clientWidth,H=stage.clientHeight,top=$('.hud').getBoundingClientRect().bottom-stage.getBoundingClientRect().top+10,bot=$('#msg').offsetHeight+20,av=Math.max(100,H-top-bot);let h=av,w=h*63/88;if(w>W*.9){w=W*.9;h=w*88/63}return{x:(W-w)/2,y:top+(av-h)/2,w,h}}
+let ROT=false;const st={on:false,phase:'idle',ref:null,peak:0,still:0,okSig:null,lastFail:false,rot:false};let worker2=null,worker=null,auto=true,foil=false,busy=false,prev=null,lastSig=null,stable=0,fails=0,lastK=null,track=null,actx=null,sessN=0,sessV=0;const recent=[];
+function gRect(){const W=stage.clientWidth,H=stage.clientHeight,top=$('.hud').getBoundingClientRect().bottom-stage.getBoundingClientRect().top+10,bot=$('#msg').offsetHeight+20,av=Math.max(100,H-top-bot);let h=av,w=h*63/88;if(w>W*.9){w=W*.9;h=w*88/63}const z=st.on?(+DB.meta.stz||1):1;w*=z;h*=z;return{x:(W-w)/2,y:top+(av-h)/2,w,h}}
 function place(){const r=gRect();Object.assign(guide.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px',borderRadius:Math.round(r.w*.045)+'px'})}
 addEventListener('resize',place);
 function cardInVideo(){const r=gRect(),vw=v.videoWidth,vh=v.videoHeight,W=stage.clientWidth,H=stage.clientHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2;return{x:(r.x+ox)/s,y:(r.y+oy)/s,w:r.w/s,h:r.h/s}}
@@ -464,8 +476,8 @@ const scv=document.createElement('canvas');scv.width=24;scv.height=34;const sctx
 function sig(){const c=cardInVideo();sctx.drawImage(v,c.x,c.y,c.w,c.h,0,0,24,34);const d=sctx.getImageData(0,0,24,34).data,o=new Float32Array(24*34);for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o}
 const diff=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
 const sdv=a=>{let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)**2;return Math.sqrt(q/a.length)};
-function crop(c,fx0,fy0,fx1,fy1,outH){const sx=c.x+c.w*fx0,sy=c.y+c.h*fy0,sw=c.w*(fx1-fx0),sh=c.h*(fy1-fy0),k=outH/sh;
-  const cv=document.createElement('canvas');cv.width=Math.max(8,Math.round(sw*k));cv.height=outH;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);
+function crop(c,fx0,fy0,fx1,fy1,outH){const sx=ROT?c.x+c.w*(1-fx1):c.x+c.w*fx0,sy=ROT?c.y+c.h*(1-fy1):c.y+c.h*fy0,sw=c.w*(fx1-fx0),sh=c.h*(fy1-fy0),k=outH/sh;
+  const cv=document.createElement('canvas');cv.width=Math.max(8,Math.round(sw*k));cv.height=outH;const x=cv.getContext('2d',{willReadFrequently:true});if(ROT){x.save();x.translate(cv.width,cv.height);x.rotate(Math.PI)}x.drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);if(ROT)x.restore();
   const im=x.getImageData(0,0,cv.width,cv.height),d=im.data;let mn=255,mx=0;const g=new Uint8ClampedArray(d.length/4);
   for(let i=0;i<g.length;i++){const y=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];g[i]=y;if(y<mn)mn=y;if(y>mx)mx=y}
   let sm=0,sq=0;for(const y of g){sm+=y;sq+=y*y}const mean=sm/g.length;cv._sd=Math.sqrt(Math.max(0,sq/g.length-mean*mean));
@@ -579,14 +591,15 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');cons
     lastCardKey=ck;sawGap=false;lastSig=s;fails=0;lastHint='';const k=addCard(card,foil,lang,1);onAdded(k,card);flash('hit');beep(true);waitRemove=true;okSig=s;okAt=Date.now();$('#okn').textContent=card.name;$('#okov').hidden=false;msg(`✓ ${card.name} added — next card`)}
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild();fail(s,manual,'Error: '+(e&&e.message||e))}
   finally{busy=false}}
-function tick(){if(tab!=='scan'||busy||!worker||!worker2||!track||v.readyState<2||!v.videoWidth||!sheet.hidden)return;const s=sig();if(prev){stable=diff(s,prev)<20?stable+1:0}prev=s;
-  if(sdv(s)>=10)lastSeen=Date.now();if(auto&&Date.now()-lastSeen>90000){setScanning(false,'No card for 90 seconds.');return}
+function tick(){if(tab!=='scan'||busy||!worker||!worker2||!track||v.readyState<2||!v.videoWidth||!sheet.hidden)return;const s=sig();const fd=prev?diff(s,prev):99;if(prev){stable=fd<20?stable+1:0}prev=s;
+  if(sdv(s)>=10||st.on&&fd>6)lastSeen=Date.now();if(auto&&Date.now()-lastSeen>(st.on?300000:90000)){setScanning(false,st.on?'Nothing happened for 5 minutes.':'No card for 90 seconds.');return}
+  if(st.on){if(auto)stTick(s,fd);return}
   if(waitRemove){const gone=sdv(s)<10,swapped=diff(s,okSig)>28&&stable>=1;if(Date.now()-okAt>1000&&(gone||swapped)){waitRemove=false;$('#okov').hidden=true;if(gone)sawGap=true;lastSig=gone?null:lastSig;hint('Ready — next card.')}else if(Date.now()-okAt>1200&&!$('#okov').hidden&&Date.now()-okAt>2500){$('#okov').hidden=true;hint('Take the card away, then lay down the next one.')}return}
   if(!auto)return;if(Date.now()-failAt<350)return;if(sdv(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
   if(lastSig&&diff(s,lastSig)<14)return;
   if(stable<1){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<500){hint('Hold still …');return}}
   moveSince=0;attempt(s,false)}
-async function startCam(){const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
+async function startCam(){const base={width:{ideal:1920},height:{ideal:1080}};let stream;if(DB.meta.lens){try{stream=await navigator.mediaDevices.getUserMedia({video:{...base,deviceId:{exact:DB.meta.lens}},audio:false})}catch(e){stream=null}}if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{...base,facingMode:{ideal:'environment'}},audio:false});fillLens();v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
   try{const cap=track.getCapabilities&&track.getCapabilities();if(cap&&cap.torch)$('#torch').hidden=false}catch(e){}try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}torchOn=false;$('#torch').setAttribute('aria-pressed',false)}
 function stopCam(){try{v.srcObject&&v.srcObject.getTracks().forEach(t=>t.stop())}catch(e){}v.srcObject=null;track=null}
 async function setScanning(on,why){auto=on;const b=$('#auto');b.setAttribute('aria-pressed',on);b.textContent=on?'● Scanning':'Paused';$('#pausedov').hidden=on||!worker;$('#pausewhy').textContent=why||'';
@@ -607,10 +620,60 @@ $('#lplus').onclick=()=>{const c=DB.cards[lastK];if(c){c.qty++;sessN++;sessV+=pr
 $('#lundo').onclick=()=>{const c=DB.cards[lastK];if(!c)return;sessN=Math.max(0,sessN-1);sessV=Math.max(0,sessV-(price(c)||0));if(c.qty>1)c.qty--;else{delete DB.cards[lastK];const i=recent.indexOf(lastK);if(i>=0)recent.splice(i,1)}save();showLast();renderRecent();renderHead();lastSig=null;lastCardKey='';waitRemove=false;$('#okov').hidden=true};
 
 $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=lastK,f=old.foil,l=old.lang;picker('','Which card was it?',c=>{const o=DB.cards[oldK];if(o){if(o.qty>1)o.qty--;else{delete DB.cards[oldK];const i=recent.indexOf(oldK);if(i>=0)recent.splice(i,1)}}sessN=Math.max(0,sessN-1);const k=addCard(c,f,l,1);onAdded(k,c);lastCardKey=c.set+'|'+c.cn;toast('Fixed: '+c.name)})};
+/* ---------- station mode (Card Slinger) ---------- */
+const STT={move:22,still:4,stillDiff:6,same:10};
+const shR=(c,f)=>shiftR(c,ROT?-f:f);
+async function stIdentify(){const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shR(db,-.045),shR(db,-.02),shR(db,.005));hyps.push(g,shR(g,-.045),shR(g,.045));
+  const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999,lm:lm.score};break}}}return best})();
+  const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
+  const [T,B]=await Promise.all([tTask,bTask]);const strong=!!(B&&B.strong);
+  dbg('station '+(ROT?'180° ':'')+'title conf '+Math.round(T?T.conf:0)+': "'+(T?T.txt:'')+'"',T&&T.cv);if(B)dbg('bottom: "'+B.bt+'"',B.cv);
+  if(!T||T.txt.replace(/[^A-Za-z]/g,'').length<3&&!strong)return null;
+  const lang=B&&B.lang||'en';const card=await resolve(T.txt,B&&B.setH,B&&B.cn,strong,lang);dbg(card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
+  return card?{card,lang,unsure:!strong&&!(T.lm>=.8)&&T.conf<70}:null}
+async function stScan(s){if(busy)return;busy=true;flash('busy');msg('Reading …');let r=null;
+  try{for(const rot of [st.rot,!st.rot]){ROT=rot;r=await stIdentify();if(r){st.rot=rot;break}}}
+  catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild()}
+  finally{ROT=false;busy=false}
+  if(!r){st.lastFail=true;flash('miss');beep(false);setTimeout(()=>beep(false),380);msg('✗ Not recognized — take that card out.');$('#stcl').textContent='✗ Not recognized';return}
+  st.lastFail=false;st.okSig=s;const L=DB.meta.st||(DB.meta.st=[]);L.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),card:r.card,foil,lang:r.lang,unsure:r.unsure});save();
+  flash('hit');beep(true);msg('✓ '+r.card.name+(r.unsure?' — please check':''));renderSt()}
+function stTick(s,fd){const empty=sdv(s)<10;if(busy)return;
+  if(!st.ref){st.ref=s;return}
+  const d=diff(s,st.ref);
+  if(st.phase==='idle'){if(d>STT.move){st.phase='moving';st.peak=d;st.still=0;hint('Card coming …')}else if(fd<4&&d<12)st.ref=s;return}
+  st.peak=Math.max(st.peak,d);st.still=fd<STT.stillDiff?st.still+1:0;if(st.still<STT.still)return;
+  st.phase='idle';st.ref=s;
+  if(empty){st.lastFail=false;hint('Ready — drop a card.');return}
+  if(st.lastFail&&st.okSig&&diff(s,st.okSig)<STT.same){st.lastFail=false;hint('Card removed. Ready.');$('#stcl').textContent='Ready';return}
+  stScan(s)}
+const stPrice=it=>price({...it.card,foil:it.foil})||0;
+function renderSt(){const L=DB.meta.st||[];const tot=L.reduce((a,it)=>a+stPrice(it),0);$('#stn').textContent=L.length+(L.length===1?' card':' cards');$('#stv').textContent=money(tot);$('#stcn').textContent=L.length;
+  $('#stcl').textContent=L[0]?L[0].card.name+' · '+money(stPrice(L[0])):'Drop the first card';
+  $('#stlist').innerHTML=L.map(it=>{const c=it.card;return`<div class="r${it.unsure?' uns':''}" data-st="${esc(it.id)}">${c.img?`<img class="thumb" src="${esc(c.img)}" alt="">`:'<span></span>'}<div><b>${it.unsure?'⚠️ ':''}${esc(c.name)}</b><div class="meta">${esc(c.set.toUpperCase())} #${esc(c.cn)}${it.foil?' · Foil':''}${it.lang&&it.lang!=='en'?' · '+esc(it.lang.toUpperCase()):''}${it.unsure?' · check':''}</div></div><span class="pr">${esc(money(stPrice(it)))}</span></div>`}).join('')}
+let wl=null;async function wake(on){try{if(on){if('wakeLock' in navigator&&document.visibilityState==='visible'&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen')}else if(wl){await wl.release();wl=null}}catch(e){}}
+function setStation(on){st.on=on;document.body.classList.toggle('station',on);$('#stp').hidden=!on;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();renderSt();lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
+$('#stbtn').onclick=()=>setStation(!st.on);
+$('#stscan').onclick=()=>{if(worker&&track&&v.videoWidth&&!busy){const s=sig();st.ref=s;st.phase='idle';stScan(s)}else if(!worker)toast('Start the camera first')};
+$('#stundo').onclick=()=>{const L=DB.meta.st||[];const it=L.shift();if(!it)return;save();renderSt();toast('Removed: '+it.card.name)};
+$('#stclear').onclick=e=>{const b=e.currentTarget;if(!(DB.meta.st||[]).length)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Really discard?';setTimeout(()=>{b.dataset.sure='';b.textContent='Discard all'},3000);return}DB.meta.st=[];save();renderSt();b.dataset.sure='';b.textContent='Discard all'};
+$('#stcommit').onclick=()=>{const L=DB.meta.st||[];if(!L.length)return;let v2=0;for(const it of L.slice().reverse()){const k=addCard(it.card,it.foil,it.lang||'en',1);lastK=k;v2+=stPrice(it)}const n=L.length;DB.meta.st=[];save();renderSt();renderHead();toast(`Added ${n} cards · ${money(v2)}`)};
+$('#stlist').onclick=e=>{const r=e.target.closest('[data-st]');if(r)stItem(r.dataset.st)};
+function stItem(id){const it=(DB.meta.st||[]).find(x=>x.id===id);if(!it)return;const c=it.card;
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><div class="dhead">${c.imgN||c.img?`<img src="${esc(c.imgN||c.img)}" alt="">`:'<span></span>'}<div><h2>${esc(c.name)}</h2><div class="meta">${esc(c.setName)} · ${esc(c.set.toUpperCase())} #${esc(c.cn)}</div><div class="meta">${esc(money(stPrice(it)))}</div>${it.unsure?'<div class="tip need" style="display:inline-block;margin-top:6px">Unsure match — please check</div>':''}</div></div><div class="row2" style="margin-top:14px"><button class="sm" data-sf="${esc(id)}" aria-pressed="${it.foil}">Foil</button><button class="sm" data-sv="${esc(id)}">Other printing</button><button class="sm" data-sw="${esc(id)}">Wrong card</button><button class="sm" data-sk="${esc(id)}">Looks right</button><button class="sm" data-sx="${esc(id)}">Remove</button></div>`)}
+$('#sbody').addEventListener('click',e=>{const t=e.target.closest('[data-sf],[data-sv],[data-sw],[data-sx],[data-sk]');if(!t)return;e.stopPropagation();const D=t.dataset,id=D.sf||D.sv||D.sw||D.sx||D.sk,L=DB.meta.st||[],it=L.find(x=>x.id===id);if(!it)return;
+  if(D.sf){it.foil=!it.foil;save();renderSt();stItem(id);return}
+  if(D.sk){it.unsure=false;save();renderSt();closeSheet();return}
+  if(D.sx){L.splice(L.indexOf(it),1);save();renderSt();closeSheet();return}
+  const set=n=>{it.card={...n};it.unsure=false;save();renderSt()};
+  if(D.sv)picker(`!"${it.card.name.replace(/"/g,'')}"`,'Choose printing',set);else picker('','Which card was it?',set)},true);
+function fillLens(){try{navigator.mediaDevices.enumerateDevices().then(ds=>{const vs=ds.filter(d=>d.kind==='videoinput');$('#lens').innerHTML='<option value="">Auto</option>'+vs.map(d=>`<option value="${esc(d.deviceId)}"${DB.meta.lens===d.deviceId?' selected':''}>${esc(d.label||'Camera')}</option>`).join('')}).catch(()=>{})}catch(e){}}
+$('#lens').onchange=async e=>{DB.meta.lens=e.target.value;save();if(!worker)return;stopCam();try{await startCam()}catch(err){msg('Camera error – choose another lens.')}};
+$('#stz').onchange=e=>{DB.meta.stz=+e.target.value;save();place();st.ref=null};
 /* ---------- boot ---------- */
 async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
-(async()=>{await load();$('#tips').setAttribute('aria-pressed',DB.meta.tips!==false);checkUpdate();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();if(st.on)wake(true)}});
+(async()=>{await load();try{$('#stz').value=String(DB.meta.stz||1)}catch(e){}renderSt();$('#tips').setAttribute('aria-pressed',DB.meta.tips!==false);checkUpdate();setTimeout(()=>loadNames().catch(()=>{}),300);renderHead();renderRecent();place();if(Object.keys(DB.cards).length&&(!DB.meta.pricesAt||Date.now()-DB.meta.pricesAt>864e5))refreshPrices(true)})();
 }
 </script>
 </body></html>
