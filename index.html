@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261206224500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261206230500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -129,7 +129,7 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
     <div class="row2"><button class="btn" id="stundo" style="flex:1">↶ Undo last</button><button class="btn" id="stscan">Scan now</button></div>
     <div class="row2"><label class="note" for="lens">Lens</label><select class="inp" id="lens" style="flex:1"><option value="">Auto</option></select></div>
     <div class="row2" id="calrow"><button class="btn pri" data-cal="auto" style="flex:1 1 100%">⤢ Auto-fit card to frame</button><span class="note">Fine-tune <b id="calv"></b></span><button class="sm" data-cal="z-">−</button><button class="sm" data-cal="z+">+</button><button class="sm" data-cal="ty-" aria-label="up">↑</button><button class="sm" data-cal="ty+" aria-label="down">↓</button><button class="sm" data-cal="tx-" aria-label="left">←</button><button class="sm" data-cal="tx+" aria-label="right">→</button><button class="sm" data-cal="reset">Reset</button></div>
-    <div class="note" style="margin:0 0 8px">Drop one card at a time and wait for the beep. High beep = recognized, two low beeps = not recognized (take that card out). Cards land here first; nothing goes into your collection until you tap “Add all”. With a card lying in the station, tap “Auto-fit” once so the card fills the white frame.</div>
+    <div class="note" style="margin:0 0 8px">Drop one card at a time and wait for the beep. High beep = recognized, two low beeps = not recognized (take that card out). Cards land here first; nothing goes into your collection until you tap “Add all”. With a card lying in the station, tap “Auto-fit” – or drag the camera image with one finger and pinch with two – until the card fills the white frame.</div>
     <div class="rows" id="stlist"></div>
     <div class="row2" style="margin-top:10px"><button class="btn pri" id="stcommit" style="flex:1">Add all to collection</button><button class="btn" id="stclear">Discard all</button></div>
   </div>
@@ -624,7 +624,7 @@ $('#lundo').onclick=()=>{const c=DB.cards[lastK];if(!c)return;sessN=Math.max(0,s
 
 $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=lastK,f=old.foil,l=old.lang;picker('','Which card was it?',c=>{const o=DB.cards[oldK];if(o){if(o.qty>1)o.qty--;else{delete DB.cards[oldK];const i=recent.indexOf(oldK);if(i>=0)recent.splice(i,1)}}sessN=Math.max(0,sessN-1);const k=addCard(c,f,l,1);onAdded(k,c);lastCardKey=c.set+'|'+c.cn;toast('Fixed: '+c.name)})};
 /* ---------- station mode (Card Slinger) ---------- */
-const STT={move:20,still:5,stillDiff:7,same:14,big:32,dup:30};
+const STT={move:24,still:7,stillDiff:6,same:14,big:32,dup:34};
 const shR=(c,f)=>shiftR(c,ROT?-f:f);
 async function stIdentify(){const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shR(db,-.045),shR(db,-.02),shR(db,.005));hyps.push(g,shR(g,-.045),shR(g,.045));
   const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999,lm:lm.score};break}}}return best})();
@@ -640,10 +640,10 @@ async function stScan(s,peak=99){if(busy)return;busy=true;flash('busy');msg('Rea
   finally{ROT=false;busy=false}
   if(!r){st.lastFail=true;flash('miss');beep(false);setTimeout(()=>beep(false),380);msg('✗ Not recognized — take that card out.');$('#stcl').textContent='✗ Not recognized';return}
   const now=Date.now(),L0=(DB.meta.st||[])[0];st.lastFail=false;try{const n=nz(sig());st.okSig=n;st.ref=n;st.phase='idle'}catch(e){st.okSig=s}
-  if(L0&&L0.card.set===r.card.set&&L0.card.cn===r.card.cn&&peak<STT.dup&&now-(st.lastAt||0)<5000){dbg('ignored repeat '+r.card.name+' peak '+Math.round(peak));hint('✓ '+r.card.name+' (already counted)');return}
+  if(L0&&L0.card.set===r.card.set&&L0.card.cn===r.card.cn&&peak<STT.dup){dbg('ignored repeat '+r.card.name+' peak '+Math.round(peak));hint('Same card still lying there – not counted again. Another copy? Tap it in the list → +1 copy');return}
   st.lastAt=now;const L=DB.meta.st||(DB.meta.st=[]);L.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),card:r.card,foil,lang:r.lang,unsure:r.unsure});save();
   flash('hit');beep(true);msg('✓ '+r.card.name+(r.unsure?' — please check':''));renderSt()}
-const nz=a=>{let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)**2;const sd=Math.sqrt(q/a.length)||1;const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=(a[i]-m)/sd*40;return o};let stPrevN=null;
+const nz=a0=>{const a=new Float32Array(12*17);for(let y=0;y<17;y++)for(let x=0;x<12;x++){const i=y*2*24+x*2;a[y*12+x]=(a0[i]+a0[i+1]+a0[i+24]+a0[i+25])/4}let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)**2;const sd=Math.sqrt(q/a.length)||1;const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=(a[i]-m)/sd*40;return o};let stPrevN=null;
 function stTick(s0,fd0){const empty=sdv(s0)<10;if(busy)return;const s=nz(s0),fd=stPrevN?diff(s,stPrevN):99;stPrevN=s;
   if(!st.ref){st.ref=s;return}
   const d=diff(s,st.ref);
@@ -666,20 +666,27 @@ $('#stclear').onclick=e=>{const b=e.currentTarget;if(!(DB.meta.st||[]).length)re
 $('#stcommit').onclick=()=>{const L=DB.meta.st||[];if(!L.length)return;let v2=0;for(const it of L.slice().reverse()){const k=addCard(it.card,it.foil,it.lang||'en',1);lastK=k;v2+=stPrice(it)}const n=L.length;DB.meta.st=[];save();renderSt();renderHead();toast(`Added ${n} cards · ${money(v2)}`)};
 $('#stlist').onclick=e=>{const r=e.target.closest('[data-st]');if(r)stItem(r.dataset.st)};
 function stItem(id){const it=(DB.meta.st||[]).find(x=>x.id===id);if(!it)return;const c=it.card;
-  openSheet(`<button class="x" data-close aria-label="Close">×</button><div class="dhead">${c.imgN||c.img?`<img src="${esc(c.imgN||c.img)}" alt="">`:'<span></span>'}<div><h2>${esc(c.name)}</h2><div class="meta">${esc(c.setName)} · ${esc(c.set.toUpperCase())} #${esc(c.cn)}</div><div class="meta">${esc(money(stPrice(it)))}</div>${it.unsure?'<div class="tip need" style="display:inline-block;margin-top:6px">Unsure match — please check</div>':''}</div></div><div class="row2" style="margin-top:14px"><button class="sm" data-sf="${esc(id)}" aria-pressed="${it.foil}">Foil</button><button class="sm" data-sv="${esc(id)}">Other printing</button><button class="sm" data-sw="${esc(id)}">Wrong card</button><button class="sm" data-sk="${esc(id)}">Looks right</button><button class="sm" data-sx="${esc(id)}">Remove</button></div>`)}
-$('#sbody').addEventListener('click',e=>{const t=e.target.closest('[data-sf],[data-sv],[data-sw],[data-sx],[data-sk]');if(!t)return;e.stopPropagation();const D=t.dataset,id=D.sf||D.sv||D.sw||D.sx||D.sk,L=DB.meta.st||[],it=L.find(x=>x.id===id);if(!it)return;
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><div class="dhead">${c.imgN||c.img?`<img src="${esc(c.imgN||c.img)}" alt="">`:'<span></span>'}<div><h2>${esc(c.name)}</h2><div class="meta">${esc(c.setName)} · ${esc(c.set.toUpperCase())} #${esc(c.cn)}</div><div class="meta">${esc(money(stPrice(it)))}</div>${it.unsure?'<div class="tip need" style="display:inline-block;margin-top:6px">Unsure match — please check</div>':''}</div></div><div class="row2" style="margin-top:14px"><button class="sm" data-sf="${esc(id)}" aria-pressed="${it.foil}">Foil</button><button class="sm" data-sv="${esc(id)}">Other printing</button><button class="sm" data-sw="${esc(id)}">Wrong card</button><button class="sm" data-sc="${esc(id)}">+1 copy</button><button class="sm" data-sk="${esc(id)}">Looks right</button><button class="sm" data-sx="${esc(id)}">Remove</button></div>`)}
+$('#sbody').addEventListener('click',e=>{const t=e.target.closest('[data-sf],[data-sv],[data-sw],[data-sx],[data-sk],[data-sc]');if(!t)return;e.stopPropagation();const D=t.dataset,id=D.sf||D.sv||D.sw||D.sx||D.sk||D.sc,L=DB.meta.st||[],it=L.find(x=>x.id===id);if(!it)return;
   if(D.sf){it.foil=!it.foil;save();renderSt();stItem(id);return}
   if(D.sk){it.unsure=false;save();renderSt();closeSheet();return}
+  if(D.sc){L.splice(L.indexOf(it),0,{...it,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),unsure:false});save();renderSt();closeSheet();toast('+1 '+it.card.name);return}
   if(D.sx){L.splice(L.indexOf(it),1);save();renderSt();closeSheet();return}
   const set=n=>{it.card={...n};it.unsure=false;save();renderSt()};
   if(D.sv)picker(`!"${it.card.name.replace(/"/g,'')}"`,'Choose printing',set);else picker('','Which card was it?',set)},true);
 function fillLens(){try{navigator.mediaDevices.enumerateDevices().then(ds=>{const vs=ds.filter(d=>d.kind==='videoinput');$('#lens').innerHTML='<option value="">Auto</option>'+vs.map(d=>`<option value="${esc(d.deviceId)}"${DB.meta.lens===d.deviceId?' selected':''}>${esc(d.label||'Camera')}</option>`).join('')}).catch(()=>{})}catch(e){}}
 $('#lens').onchange=async e=>{DB.meta.lens=e.target.value;save();if(!worker)return;stopCam();try{await startCam()}catch(err){msg('Camera error – choose another lens.')}};
-$('#calrow').onclick=e=>{const b=e.target.closest('[data-cal]');if(!b)return;const k=b.dataset.cal,c={...cal()};if(k==='auto'){const r=autoFit();toast(r?'Card fitted to frame':'No card found – lay a card in the station and try again');if(r)st.okSig=null;st.ref=null;return}if(k==='reset'){delete DB.meta.stcal}else{const f=k[0]==='z'?'z':k.slice(0,2),d=k.endsWith('+')?1:-1;if(f==='z')c.z=Math.max(1,Math.min(3,+(c.z+d*.02).toFixed(3)));else c[f]=+(c[f]+d*.005).toFixed(4);DB.meta.stcal=c}save();applyCal();st.ref=null};
+$('#calrow').onclick=e=>{const b=e.target.closest('[data-cal]');if(!b)return;const k=b.dataset.cal,c={...cal()};if(k==='auto'){const r=autoFit();toast(r?'Card fitted to frame':'Couldn’t find the card edges. Drag the camera image with one finger and pinch to zoom until the card fills the frame.');if(r)st.okSig=null;st.ref=null;return}if(k==='reset'){delete DB.meta.stcal}else{const f=k[0]==='z'?'z':k.slice(0,2),d=k.endsWith('+')?1:-1;if(f==='z')c.z=Math.max(1,Math.min(3,+(c.z+d*.02).toFixed(3)));else c[f]=+(c[f]+d*.005).toFixed(4);DB.meta.stcal=c}save();applyCal();st.ref=null};
+(()=>{let g0=null;const pts=e=>[...e.touches].map(t=>({x:t.clientX,y:t.clientY}));
+  stage.addEventListener('touchstart',e=>{if(!st.on||e.target.closest('button'))return;const p=pts(e);g0={p,c:{...cal()},d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0};e.preventDefault()},{passive:false});
+  stage.addEventListener('touchmove',e=>{if(!st.on||!g0)return;e.preventDefault();const p=pts(e),W=stage.clientWidth,H=stage.clientHeight;const mid=a=>a.length>1?{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}:a[0];
+    if(p.length!==g0.p.length){const P=pts(e);g0={p:P,c:{...cal()},d:P.length>1?Math.hypot(P[0].x-P[1].x,P[0].y-P[1].y):0};return}
+    const m0=mid(g0.p),m1=mid(p),c={...g0.c};c.tx=g0.c.tx+(m1.x-m0.x)/W;c.ty=g0.c.ty+(m1.y-m0.y)/H;if(p.length>1&&g0.d>10){const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);c.z=Math.max(.5,Math.min(4,g0.c.z*d/g0.d))}DB.meta.stcal=c;applyCal()},{passive:false});
+  stage.addEventListener('touchend',e=>{if(!st.on||!g0)return;if(!e.touches.length){g0=null;save();st.ref=null;st.okSig=null}},{passive:false})})();
 function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
-  const L=new Float32Array(w*h);let m=0;for(let i=0;i<L.length;i++){L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];m+=L[i]}m/=L.length;const thr=Math.min(85,m*.45);const cols=new Int32Array(w),rows=new Int32Array(h);
-  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(L[y*w+xx]<thr){cols[xx]++;rows[y]++}
-  const ext=(a,n,f)=>{let lo=-1,hi=-1;for(let i=0;i<a.length;i++)if(a[i]>n*f){if(lo<0)lo=i;hi=i}return[lo,hi]};const [x0,x1]=ext(cols,h,.15),[y0,y1]=ext(rows,w,.15);
+  const L=new Float32Array(w*h);let m=0;for(let i=0;i<L.length;i++){L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];m+=L[i]}m/=L.length;const srt=Float32Array.from(L).sort(),bg=srt[Math.floor(srt.length*.9)],thr=bg*.5;const cols=new Int32Array(w),rows=new Int32Array(h);
+  const ya=Math.floor(h*.3),yb=Math.floor(h*.7),xa=Math.floor(w*.3),xb=Math.floor(w*.7);for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(L[y*w+xx]<thr){if(y>=ya&&y<yb)cols[xx]++;if(xx>=xa&&xx<xb)rows[y]++}
+  const ext=(a,n)=>{const c=a.length>>1,side=d=>{let last=-1,gap=0;for(let i=c;i>=0&&i<a.length;i+=d){if(a[i]>=n*.5)last=i;if(a[i]<n*.06){if(++gap>=Math.max(10,a.length*.06))break}else gap=0}return last};return[side(-1),side(1)]};let [x0,x1]=ext(cols,yb-ya);if(x0<0||x1<0||x1-x0<8)x0=-1;let [y0,y1]=ext(rows,xb-xa);if(x0>=0){const hh=Math.round((x1-x0+1)*88/63);if(y0<0&&y1>=0)y0=y1-hh+1;y1=y0+hh-1}dbg('autofit bg '+Math.round(bg)+' box '+x0+'-'+x1+' / '+y0+'-'+y1+' of '+w+'x'+h);
   if(x0<0||y0<0)return false;const cw=(x1-x0+1)*k,ch=(y1-y0+1)*k,ar=cw/ch;dbg('autofit '+Math.round(cw)+'x'+Math.round(ch)+' ratio '+ar.toFixed(2));if(ar<.6||ar>.85||cw<vw*.15)return false;
   const W=stage.clientWidth,H=stage.clientHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;const qx=(x0*k+cw/2)*sc-ox,qy=(y0*k+ch/2)*sc-oy,qw=cw*sc,qh=ch*sc;const g=gRect(),Z=Math.min(g.w/qw,g.h/qh)*.97,cx=W/2,cy=H/2;
   const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};DB.meta.stcal={z:+Z.toFixed(3),tx:+(T.x/W).toFixed(4),ty:+(T.y/H).toFixed(4)};save();applyCal();return true}
