@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261206230500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261206231500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -631,9 +631,11 @@ async function stIdentify(){const g=cardInVideo();const db=detectCard();const hy
   const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
   const [T,B]=await Promise.all([tTask,bTask]);const strong=!!(B&&B.strong);
   dbg('station '+(ROT?'180° ':'')+'title conf '+Math.round(T?T.conf:0)+': "'+(T?T.txt:'')+'"',T&&T.cv);if(B)dbg('bottom: "'+B.bt+'"',B.cv);
-  if(!T||T.txt.replace(/[^A-Za-z]/g,'').length<3&&!strong)return null;
-  const lang=B&&B.lang||'en';const card=await resolve(T.txt,B&&B.setH,B&&B.cn,strong,lang);dbg(card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
-  return card?{card,lang,unsure:!strong&&!(T.lm>=.8)&&T.conf<70}:null}
+  if(!T&&!strong)return null;if(T&&T.txt.replace(/[^A-Za-z]/g,'').length<3&&!strong)return null;
+  const lang=B&&B.lang||'en';let card=await resolve(T?T.txt:'',B&&B.setH,B&&B.cn,strong,lang),fb=false;
+  if(!card&&strong){const j=await sf(`/cards/${encodeURIComponent(B.setH)}/${encodeURIComponent(B.cn)}${lang!=='en'?'/'+lang:''}`);const c2=j&&norm(j);if(c2){card=c2;fb=true}}
+  dbg(card?(fb?'FOUND by set+number ':'FOUND ')+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
+  return card?{card,lang,unsure:fb||!strong&&!(T.lm>=.8)&&T.conf<70}:null}
 async function stScan(s,peak=99){if(busy)return;busy=true;flash('busy');msg('Reading …');let r=null;
   try{for(const rot of [st.rot,!st.rot]){ROT=rot;r=await stIdentify();if(r){st.rot=rot;break}}}
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild()}
