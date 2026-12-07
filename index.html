@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261206223000"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261206224500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -624,7 +624,7 @@ $('#lundo').onclick=()=>{const c=DB.cards[lastK];if(!c)return;sessN=Math.max(0,s
 
 $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=lastK,f=old.foil,l=old.lang;picker('','Which card was it?',c=>{const o=DB.cards[oldK];if(o){if(o.qty>1)o.qty--;else{delete DB.cards[oldK];const i=recent.indexOf(oldK);if(i>=0)recent.splice(i,1)}}sessN=Math.max(0,sessN-1);const k=addCard(c,f,l,1);onAdded(k,c);lastCardKey=c.set+'|'+c.cn;toast('Fixed: '+c.name)})};
 /* ---------- station mode (Card Slinger) ---------- */
-const STT={move:20,still:5,stillDiff:7,same:14,big:32,dup:45};
+const STT={move:20,still:5,stillDiff:7,same:14,big:32,dup:30};
 const shR=(c,f)=>shiftR(c,ROT?-f:f);
 async function stIdentify(){const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shR(db,-.045),shR(db,-.02),shR(db,.005));hyps.push(g,shR(g,-.045),shR(g,.045));
   const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999,lm:lm.score};break}}}return best})();
@@ -640,7 +640,7 @@ async function stScan(s,peak=99){if(busy)return;busy=true;flash('busy');msg('Rea
   finally{ROT=false;busy=false}
   if(!r){st.lastFail=true;flash('miss');beep(false);setTimeout(()=>beep(false),380);msg('✗ Not recognized — take that card out.');$('#stcl').textContent='✗ Not recognized';return}
   const now=Date.now(),L0=(DB.meta.st||[])[0];st.lastFail=false;try{const n=nz(sig());st.okSig=n;st.ref=n;st.phase='idle'}catch(e){st.okSig=s}
-  if(L0&&L0.card.set===r.card.set&&L0.card.cn===r.card.cn&&peak<STT.dup&&now-(st.lastAt||0)<8000){dbg('ignored repeat '+r.card.name+' peak '+Math.round(peak));hint('✓ '+r.card.name+' (already counted)');return}
+  if(L0&&L0.card.set===r.card.set&&L0.card.cn===r.card.cn&&peak<STT.dup&&now-(st.lastAt||0)<5000){dbg('ignored repeat '+r.card.name+' peak '+Math.round(peak));hint('✓ '+r.card.name+' (already counted)');return}
   st.lastAt=now;const L=DB.meta.st||(DB.meta.st=[]);L.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),card:r.card,foil,lang:r.lang,unsure:r.unsure});save();
   flash('hit');beep(true);msg('✓ '+r.card.name+(r.unsure?' — please check':''));renderSt()}
 const nz=a=>{let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)**2;const sd=Math.sqrt(q/a.length)||1;const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=(a[i]-m)/sd*40;return o};let stPrevN=null;
