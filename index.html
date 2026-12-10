@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261210000500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261210011500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -57,6 +57,10 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .start p{max-width:420px;color:#e9d9d2;margin:0}
 .stc{position:absolute;left:0;right:0;bottom:70px;text-align:center;z-index:2;pointer-events:none;display:none}.stc b{font:800 56px/1 system-ui;color:#fff;text-shadow:0 2px 10px #000}.stc span{display:block;font:600 15px/1.2 system-ui;color:#fff;text-shadow:0 1px 6px #000;margin-top:4px}
 body.station .stc{display:block}body.station #last,body.station .sum,body.station #recent,body.station #snap,body.station #addname{display:none!important}
+body.station{overflow:hidden;overscroll-behavior:none}body.station .stage{position:fixed;inset:0;height:auto;border-radius:0;margin:0;z-index:40}body.station .hud{top:calc(env(safe-area-inset-top) + 10px)}
+body.station .msg{bottom:calc(86px + env(safe-area-inset-bottom))}body.station .stc{bottom:calc(140px + env(safe-area-inset-bottom))}
+#stbar{display:none}body.station #stbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(15,10,14,.92)}#stbar .btn{flex:1;min-height:54px;padding:6px 8px;font-size:15px}
+body.station #stp{position:fixed;left:0;right:0;bottom:0;z-index:46;max-height:82svh;overflow:auto;overscroll-behavior:contain;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 14px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #000a}
 #stp .r{cursor:pointer}#stp .r.uns{border-color:var(--acc)}.stbig{font:800 26px/1.2 system-ui;margin:4px 0 10px}
 .last{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
 .last img,.thumb{width:52px;aspect-ratio:63/88;border-radius:5px;object-fit:cover;background:#2a242d;display:block}
@@ -124,7 +128,9 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
     <button class="btn" id="addname">Add by name</button>
     <button class="btn" id="stbtn">Station mode</button>
   </div>
+  <div id="stbar"><button class="btn" id="stbundo">↶ Undo</button><button class="btn pri" id="stbrev" style="flex:2">Review · 0</button><button class="btn" id="stbfit">Fit</button><button class="btn" id="stbexit">Exit</button></div>
   <div id="stp" hidden>
+    <div style="display:flex;justify-content:flex-end"><button class="btn" id="stpclose">✕ Close</button></div>
     <div class="stbig"><span id="stn">0 cards</span> <span class="meta" id="stv"></span></div>
     <div class="row2"><button class="btn" id="stundo" style="flex:1">↶ Undo last</button><button class="btn" id="stscan">Scan now</button></div>
     <div class="row2"><label class="note" for="lens">Lens</label><select class="inp" id="lens" style="flex:1"><option value="">Auto</option></select></div>
@@ -627,7 +633,7 @@ $('#lfix').onclick=()=>{const old=DB.cards[lastK];if(!old)return;const oldK=last
 /* ---------- station mode (Card Slinger) ---------- */
 const STT={move:24,still:7,stillDiff:6,same:14,big:32,dup:34};
 const shR=(c,f)=>shiftR(c,ROT?-f:f);
-async function stIdentify(){const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shR(db,-.045),shR(db,-.02),shR(db,.005));hyps.push(g,shR(g,-.045),shR(g,.045));
+async function stIdentify(){const g=cardInVideo();const box=findCardBox(g);const hyps=[];if(box)hyps.push(box,shR(box,-.012),shR(box,.012));else{const db=detectCard();if(db)hyps.push(shR(db,-.045),shR(db,-.02),shR(db,.005))}hyps.push(g,shR(g,-.045),shR(g,.045));
   const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999,lm:lm.score};break}}}return best})();
   const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
   const [T,B]=await Promise.all([tTask,bTask]);const strong=!!(B&&B.strong);
@@ -657,12 +663,14 @@ function stTick(s0,fd0){const empty=sdv(s0)<10;if(busy)return;const s=nz(s0),fd=
   if(st.okSig&&diff(s,st.okSig)<STT.same&&(st.lastFail||st.peak<STT.big)){st.lastFail=false;hint('Same card still there. Ready.');return}
   dbg('event peak '+Math.round(st.peak));stScan(s,st.peak)}
 const stPrice=it=>price({...it.card,foil:it.foil})||0;
-function renderSt(){const L=DB.meta.st||[];const tot=L.reduce((a,it)=>a+stPrice(it),0);$('#stn').textContent=L.length+(L.length===1?' card':' cards');$('#stv').textContent=money(tot);$('#stcn').textContent=L.length;
+function renderSt(){const L=DB.meta.st||[];const tot=L.reduce((a,it)=>a+stPrice(it),0);$('#stn').textContent=L.length+(L.length===1?' card':' cards');$('#stbrev').textContent='Review · '+L.length+' · '+money(tot);$('#stv').textContent=money(tot);$('#stcn').textContent=L.length;
   $('#stcl').textContent=L[0]?L[0].card.name+' · '+money(stPrice(L[0])):'Drop the first card';
   $('#stlist').innerHTML=L.map(it=>{const c=it.card;return`<div class="r${it.unsure?' uns':''}" data-st="${esc(it.id)}">${c.img?`<img class="thumb" src="${esc(c.img)}" alt="">`:'<span></span>'}<div><b>${it.unsure?'⚠️ ':''}${esc(c.name)}</b><div class="meta">${esc(c.set.toUpperCase())} #${esc(c.cn)}${it.foil?' · Foil':''}${it.lang&&it.lang!=='en'?' · '+esc(it.lang.toUpperCase()):''}${it.unsure?' · check':''}</div></div><span class="pr">${esc(money(stPrice(it)))}</span></div>`}).join('')}
 let wl=null;async function wake(on){try{if(on){if('wakeLock' in navigator&&document.visibilityState==='visible'&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen')}else if(wl){await wl.release();wl=null}}catch(e){}}
-function setStation(on){st.on=on;document.body.classList.toggle('station',on);$('#stp').hidden=!on;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();applyCal();renderSt();if(on&&!DB.meta.stcal&&v.videoWidth)setTimeout(()=>{if(autoFit())toast('Card fitted to frame')},600);lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
+function setStation(on){st.on=on;document.body.classList.toggle('station',on);$('#stp').hidden=true;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();applyCal();renderSt();if(on&&!DB.meta.stcal&&v.videoWidth)setTimeout(()=>{if(autoFit())toast('Card fitted to frame')},600);lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
 $('#stbtn').onclick=()=>setStation(!st.on);
+$('#stbundo').onclick=()=>$('#stundo').click();$('#stbexit').onclick=()=>{$('#stp').hidden=true;setStation(false)};$('#stpclose').onclick=()=>{$('#stp').hidden=true};
+$('#stbrev').onclick=()=>{const p=$('#stp');p.hidden=false;p.scrollTop=0;const l=$('#stlist');setTimeout(()=>l.scrollIntoView({block:'start'}),30)};$('#stbfit').onclick=()=>{const p=$('#stp');p.hidden=false;setTimeout(()=>$('#calrow').scrollIntoView({block:'center'}),30)};
 $('#stscan').onclick=()=>{if(worker&&track&&v.videoWidth&&!busy){const s=nz(sig());st.ref=s;st.phase='idle';stScan(s)}else if(!worker)toast('Start the camera first')};
 $('#stundo').onclick=()=>{const L=DB.meta.st||[];const it=L.shift();if(!it)return;save();renderSt();toast('Removed: '+it.card.name)};
 $('#stclear').onclick=e=>{const b=e.currentTarget;if(!(DB.meta.st||[]).length)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Really discard?';setTimeout(()=>{b.dataset.sure='';b.textContent='Discard all'},3000);return}DB.meta.st=[];save();renderSt();b.dataset.sure='';b.textContent='Discard all'};
@@ -686,12 +694,19 @@ $('#calrow').onclick=e=>{const b=e.target.closest('[data-cal]');if(!b)return;con
     if(p.length!==g0.p.length){const P=pts(e);g0={p:P,c:{...cal()},d:P.length>1?Math.hypot(P[0].x-P[1].x,P[0].y-P[1].y):0};return}
     const m0=mid(g0.p),m1=mid(p),c={...g0.c};c.tx=g0.c.tx+(m1.x-m0.x)/W;c.ty=g0.c.ty+(m1.y-m0.y)/H;if(p.length>1&&g0.d>10){const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);c.z=Math.max(.5,Math.min(4,g0.c.z*d/g0.d))}DB.meta.stcal=c;applyCal()},{passive:false});
   stage.addEventListener('touchend',e=>{if(!st.on||!g0)return;if(!e.touches.length){g0=null;save();st.ref=null;st.okSig=null}},{passive:false})})();
-function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
-  const L=new Float32Array(w*h);let m=0;for(let i=0;i<L.length;i++){L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];m+=L[i]}m/=L.length;const srt=Float32Array.from(L).sort(),bg=srt[Math.floor(srt.length*.9)],thr=bg*.5;const cols=new Int32Array(w),rows=new Int32Array(h);
-  const ya=Math.floor(h*.3),yb=Math.floor(h*.7),xa=Math.floor(w*.3),xb=Math.floor(w*.7);for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(L[y*w+xx]<thr){if(y>=ya&&y<yb)cols[xx]++;if(xx>=xa&&xx<xb)rows[y]++}
-  const ext=(a,n)=>{const c=a.length>>1,side=d=>{let last=-1,gap=0;for(let i=c;i>=0&&i<a.length;i+=d){if(a[i]>=n*.5)last=i;if(a[i]<n*.06){if(++gap>=Math.max(10,a.length*.06))break}else gap=0}return last};return[side(-1),side(1)]};let [x0,x1]=ext(cols,yb-ya);if(x0<0||x1<0||x1-x0<8)x0=-1;let [y0,y1]=ext(rows,xb-xa);if(x0>=0){const hh=Math.round((x1-x0+1)*88/63);if(y0<0&&y1>=0)y0=y1-hh+1;y1=y0+hh-1}dbg('autofit bg '+Math.round(bg)+' box '+x0+'-'+x1+' / '+y0+'-'+y1+' of '+w+'x'+h);
-  if(x0<0||y0<0)return false;const cw=(x1-x0+1)*k,ch=(y1-y0+1)*k,ar=cw/ch;dbg('autofit '+Math.round(cw)+'x'+Math.round(ch)+' ratio '+ar.toFixed(2));if(ar<.6||ar>.85||cw<vw*.15)return false;
-  const W=stage.clientWidth,H=stage.clientHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;const qx=(x0*k+cw/2)*sc-ox,qy=(y0*k+ch/2)*sc-oy,qw=cw*sc,qh=ch*sc;const g=gRect(),Z=Math.min(g.w/qw,g.h/qh)*.97,cx=W/2,cy=H/2;
+function findCardBox(exp,quiet){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=findCardBox.cv||(findCardBox.cv=document.createElement('canvas'));cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
+  const L=new Float32Array(w*h);for(let i=0;i<L.length;i++)L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+  const ex=exp||{x:vw*.2,y:vh*.2,w:vw*.6,h:vw*.6*88/63};const cx=Math.round((ex.x+ex.w/2)/k),cy=Math.round((ex.y+ex.h/2)/k),ew=ex.w/k,eh=ex.h/k;
+  const rx0=Math.max(0,Math.round(cx-ew)),rx1=Math.min(w-1,Math.round(cx+ew)),ry0=Math.max(0,Math.round(cy-eh)),ry1=Math.min(h-1,Math.round(cy+eh));
+  const smp=[];for(let y=ry0;y<=ry1;y+=2)for(let xx=rx0;xx<=rx1;xx+=2)smp.push(L[y*w+xx]);smp.sort((a,b)=>a-b);const bg=smp[Math.floor(smp.length*.9)]||200,thr=bg*.5;
+  const ya=Math.max(0,Math.round(cy-eh*.2)),yb=Math.min(h,Math.round(cy+eh*.2)),xa=Math.max(0,Math.round(cx-ew*.2)),xb=Math.min(w,Math.round(cx+ew*.2));
+  const cols=new Int32Array(w),rows=new Int32Array(h);for(let y=ya;y<yb;y++)for(let xx=rx0;xx<=rx1;xx++)if(L[y*w+xx]<thr)cols[xx]++;for(let y=ry0;y<=ry1;y++)for(let xx=xa;xx<xb;xx++)if(L[y*w+xx]<thr)rows[y]++;
+  const ext=(a,c,n,lim0,lim1)=>{const side=dd=>{let last=-1,gap=0;for(let i=c;i>=lim0&&i<=lim1;i+=dd){if(a[i]>=n*.5)last=i;if(a[i]<n*.06){if(++gap>=Math.max(8,(lim1-lim0)*.06))break}else gap=0}return last};return[side(-1),side(1)]};
+  let [x0,x1]=ext(cols,cx,yb-ya,rx0,rx1);if(x0<0||x1<0||x1-x0<8)return null;let [y0,y1]=ext(rows,cy,xb-xa,ry0,ry1);const hh=Math.round((x1-x0+1)*88/63);if(y0<0&&y1>=0)y0=y1-hh+1;if(y0<0)return null;
+  const box={x:x0*k,y:y0*k,w:(x1-x0+1)*k,h:hh*k};if(!quiet)dbg('card box '+Math.round(box.x)+','+Math.round(box.y)+' '+Math.round(box.w)+'x'+Math.round(box.h)+' (expected '+Math.round(ex.w)+' wide)');
+  if(exp&&(box.w<exp.w*.55||box.w>exp.w*1.7))return null;if(box.w<vw*.12)return null;return box}
+function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const b=findCardBox(cardInVideo())||findCardBox(null);if(!b){dbg('autofit: no card found');return false}
+  const W=stage.clientWidth,H=stage.clientHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;const qx=(b.x+b.w/2)*sc-ox,qy=(b.y+b.h/2)*sc-oy,qw=b.w*sc,qh=b.h*sc;const g=gRect(),Z=Math.min(g.w/qw,g.h/qh)*.97,cx=W/2,cy=H/2;
   const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};DB.meta.stcal={z:+Z.toFixed(3),tx:+(T.x/W).toFixed(4),ty:+(T.y/H).toFixed(4)};save();applyCal();return true}
 /* ---------- boot ---------- */
 async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
