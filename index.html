@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261210011500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261212175000"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -587,7 +587,7 @@ async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,70);if(bc._sd<12)ret
   const before=ms?bt.slice(0,bt.indexOf(ms[0])+1):bt;const m=(before.match(/\d{1,4}/g)||bt.match(/\d{1,4}/g)||[]).sort((a,b)=>b.length-a.length)[0];if(m)cn=String(+m);
   return{setH,cn,lang,strong:!!(ms&&m&&m.length>=3),bt:bt.trim().replace(/\s+/g,' '),cv:bc}}
 async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');const T0=performance.now();
-  try{const g=cardInVideo();const db=detectCard();const hyps=[];if(db)hyps.push(shiftR(db,-.045),shiftR(db,-.02),shiftR(db,.005));hyps.push(g,shiftR(g,-.045),shiftR(g,.045));
+  try{const g=cardInVideo();const box=findCardBox(g,true);const db=detectCard();const hyps=[];if(box)hyps.push(box,shiftR(box,-.012),shiftR(box,.012));if(db)hyps.push(shiftR(db,-.045),shiftR(db,-.02),shiftR(db,.005));hyps.push(g,shiftR(g,-.045),shiftR(g,.045));
     const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999};break}}}return best})();
     const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
     const [T,B]=await Promise.all([tTask,bTask]);
@@ -609,7 +609,7 @@ function tick(){if(tab!=='scan'||busy||!worker||!worker2||!track||v.readyState<2
   if(lastSig&&diff(s,lastSig)<14)return;
   if(stable<1){if(!moveSince)moveSince=Date.now();if(Date.now()-moveSince<500){hint('Hold still …');return}}
   moveSince=0;attempt(s,false)}
-async function startCam(){const base={width:{ideal:1920},height:{ideal:1080}};let stream;if(DB.meta.lens){try{stream=await navigator.mediaDevices.getUserMedia({video:{...base,deviceId:{exact:DB.meta.lens}},audio:false})}catch(e){stream=null}}if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{...base,facingMode:{ideal:'environment'}},audio:false});fillLens();v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
+async function startCam(){const base={width:{ideal:1920},height:{ideal:1080}};let stream;const lensId=st.on?DB.meta.lens:'';if(lensId){try{stream=await navigator.mediaDevices.getUserMedia({video:{...base,deviceId:{exact:lensId}},audio:false})}catch(e){stream=null}}if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{...base,facingMode:{ideal:'environment'}},audio:false});fillLens();v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
   try{const cap=track.getCapabilities&&track.getCapabilities();if(cap&&cap.torch)$('#torch').hidden=false}catch(e){}try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}torchOn=false;$('#torch').setAttribute('aria-pressed',false)}
 function stopCam(){try{v.srcObject&&v.srcObject.getTracks().forEach(t=>t.stop())}catch(e){}v.srcObject=null;track=null}
 async function setScanning(on,why){auto=on;const b=$('#auto');b.setAttribute('aria-pressed',on);b.textContent=on?'● Scanning':'Paused';$('#pausedov').hidden=on||!worker;$('#pausewhy').textContent=why||'';
@@ -667,7 +667,7 @@ function renderSt(){const L=DB.meta.st||[];const tot=L.reduce((a,it)=>a+stPrice(
   $('#stcl').textContent=L[0]?L[0].card.name+' · '+money(stPrice(L[0])):'Drop the first card';
   $('#stlist').innerHTML=L.map(it=>{const c=it.card;return`<div class="r${it.unsure?' uns':''}" data-st="${esc(it.id)}">${c.img?`<img class="thumb" src="${esc(c.img)}" alt="">`:'<span></span>'}<div><b>${it.unsure?'⚠️ ':''}${esc(c.name)}</b><div class="meta">${esc(c.set.toUpperCase())} #${esc(c.cn)}${it.foil?' · Foil':''}${it.lang&&it.lang!=='en'?' · '+esc(it.lang.toUpperCase()):''}${it.unsure?' · check':''}</div></div><span class="pr">${esc(money(stPrice(it)))}</span></div>`}).join('')}
 let wl=null;async function wake(on){try{if(on){if('wakeLock' in navigator&&document.visibilityState==='visible'&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen')}else if(wl){await wl.release();wl=null}}catch(e){}}
-function setStation(on){st.on=on;document.body.classList.toggle('station',on);$('#stp').hidden=true;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();applyCal();renderSt();if(on&&!DB.meta.stcal&&v.videoWidth)setTimeout(()=>{if(autoFit())toast('Card fitted to frame')},600);lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
+function setStation(on){const relens=DB.meta.lens&&worker&&track&&st.on!==on;st.on=on;if(relens){stopCam();startCam().catch(()=>msg('Camera error'))}document.body.classList.toggle('station',on);$('#stp').hidden=true;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();applyCal();renderSt();if(on&&!DB.meta.stcal&&v.videoWidth)setTimeout(()=>{if(autoFit())toast('Card fitted to frame')},600);lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
 $('#stbtn').onclick=()=>setStation(!st.on);
 $('#stbundo').onclick=()=>$('#stundo').click();$('#stbexit').onclick=()=>{$('#stp').hidden=true;setStation(false)};$('#stpclose').onclick=()=>{$('#stp').hidden=true};
 $('#stbrev').onclick=()=>{const p=$('#stp');p.hidden=false;p.scrollTop=0;const l=$('#stlist');setTimeout(()=>l.scrollIntoView({block:'start'}),30)};$('#stbfit').onclick=()=>{const p=$('#stp');p.hidden=false;setTimeout(()=>$('#calrow').scrollIntoView({block:'center'}),30)};
