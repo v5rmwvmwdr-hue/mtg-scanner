@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261212175000"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261213184500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -57,10 +57,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .start p{max-width:420px;color:#e9d9d2;margin:0}
 .stc{position:absolute;left:0;right:0;bottom:70px;text-align:center;z-index:2;pointer-events:none;display:none}.stc b{font:800 56px/1 system-ui;color:#fff;text-shadow:0 2px 10px #000}.stc span{display:block;font:600 15px/1.2 system-ui;color:#fff;text-shadow:0 1px 6px #000;margin-top:4px}
 body.station .stc{display:block}body.station #last,body.station .sum,body.station #recent,body.station #snap,body.station #addname{display:none!important}
-body.station{overflow:hidden;overscroll-behavior:none}body.station .stage{position:fixed;inset:0;height:auto;border-radius:0;margin:0;z-index:40}body.station .hud{top:calc(env(safe-area-inset-top) + 10px)}
-body.station .msg{bottom:calc(86px + env(safe-area-inset-bottom))}body.station .stc{bottom:calc(140px + env(safe-area-inset-bottom))}
-#stbar{display:none}body.station #stbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(15,10,14,.92)}#stbar .btn{flex:1;min-height:54px;padding:6px 8px;font-size:15px}
-body.station #stp{position:fixed;left:0;right:0;bottom:0;z-index:46;max-height:82svh;overflow:auto;overscroll-behavior:contain;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 14px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #000a}
+#stbar,#stpclose,#calrow{display:none!important}.stc{bottom:56px}
 #stp .r{cursor:pointer}#stp .r.uns{border-color:var(--acc)}.stbig{font:800 26px/1.2 system-ui;margin:4px 0 10px}
 .last{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
 .last img,.thumb{width:52px;aspect-ratio:63/88;border-radius:5px;object-fit:cover;background:#2a242d;display:block}
@@ -135,7 +132,7 @@ textarea.inp{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monosp
     <div class="row2"><button class="btn" id="stundo" style="flex:1">↶ Undo last</button><button class="btn" id="stscan">Scan now</button></div>
     <div class="row2"><label class="note" for="lens">Lens</label><select class="inp" id="lens" style="flex:1"><option value="">Auto</option></select></div>
     <div class="row2" id="calrow"><button class="btn" id="callock" data-cal="lock" style="flex:1 1 100%"></button><button class="btn pri" data-cal="auto" style="flex:1 1 100%">⤢ Auto-fit card to frame</button><span class="note">Fine-tune <b id="calv"></b></span><button class="sm" data-cal="z-">−</button><button class="sm" data-cal="z+">+</button><button class="sm" data-cal="ty-" aria-label="up">↑</button><button class="sm" data-cal="ty+" aria-label="down">↓</button><button class="sm" data-cal="tx-" aria-label="left">←</button><button class="sm" data-cal="tx+" aria-label="right">→</button><button class="sm" data-cal="reset">Reset</button></div>
-    <div class="note" style="margin:0 0 8px">Drop one card at a time and wait for the beep. High beep = recognized, two low beeps = not recognized (take that card out). Cards land here first; nothing goes into your collection until you tap “Add all”. With a card lying in the station, tap “Auto-fit” – or unlock the camera, drag/pinch the image until the card fills the white frame, and lock it again.</div>
+    <div class="note" style="margin:0 0 8px">Drop one card at a time and wait for the beep. High beep = recognized, two low beeps = not recognized (take that card out). Cards land here first; nothing goes into your collection until you tap “Add all”. The camera zooms onto the card by itself – no need to line anything up.</div>
     <div class="rows" id="stlist"></div>
     <div class="row2" style="margin-top:10px"><button class="btn pri" id="stcommit" style="flex:1">Add all to collection</button><button class="btn" id="stclear">Discard all</button></div>
   </div>
@@ -478,11 +475,12 @@ let ROT=false;const st={on:false,phase:'idle',ref:null,peak:0,still:0,okSig:null
 function gRect(){const W=stage.clientWidth,H=stage.clientHeight,top=$('.hud').getBoundingClientRect().bottom-stage.getBoundingClientRect().top+10,bot=$('#msg').offsetHeight+20,av=Math.max(100,H-top-bot);let h=av,w=h*63/88;if(w>W*.9){w=W*.9;h=w*88/63}return{x:(W-w)/2,y:top+(av-h)/2,w,h}}
 function place(){const r=gRect();Object.assign(guide.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px',borderRadius:Math.round(r.w*.045)+'px'})}
 addEventListener('resize',()=>{place();try{applyCal()}catch(e){}});
-const CAL0={z:1.62,tx:.022,ty:-.122};const cal=()=>DB.meta.stcal||CAL0;const calLocked=()=>DB.meta.stlock!==false;
+const CAL0={z:1.62,tx:.022,ty:-.122};const cal=()=>DB.meta.stcal||CAL0;const calLocked=()=>true;
 function lockUi(){const b=$('#callock');if(!b)return;const l=calLocked();b.textContent=l?'🔒 Camera locked – tap to adjust':'✋ Adjusting – drag/pinch the image, then tap to lock';b.classList.toggle('pri',!l);b.setAttribute('aria-pressed',String(!l))}
-function applyCal(){const c=cal(),W=stage.clientWidth,H=stage.clientHeight;v.style.transformOrigin='50% 50%';v.style.transform=st.on?`translate(${c.tx*W}px,${c.ty*H}px) scale(${c.z})`:'';const t=$('#calv');if(t)t.textContent=Math.round(c.z*100)+'%';lockUi()}
+function applyCal(){const c=cal(),W=stage.clientWidth,H=stage.clientHeight;v.style.transformOrigin='50% 50%';v.style.transition='transform .35s ease-out';v.style.transform=st.on?`translate(${c.tx*W}px,${c.ty*H}px) scale(${c.z})`:'';const t=$('#calv');if(t)t.textContent=Math.round(c.z*100)+'%';lockUi()}
 function cardInVideo(){let r=gRect();if(st.on){const c=cal(),W=stage.clientWidth,H=stage.clientHeight,cx=W/2,cy=H/2;r={x:cx+(r.x-cx-c.tx*W)/c.z,y:cy+(r.y-cy-c.ty*H)/c.z,w:r.w/c.z,h:r.h/c.z}}const vw=v.videoWidth,vh=v.videoHeight,W=stage.clientWidth,H=stage.clientHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2;return{x:(r.x+ox)/s,y:(r.y+oy)/s,w:r.w/s,h:r.h/s}}
 const scv=document.createElement('canvas');scv.width=24;scv.height=34;const sctx=scv.getContext('2d',{willReadFrequently:true});
+function stSig(){const vw=v.videoWidth,vh=v.videoHeight,rw=vw*.7,rh=Math.min(vh*.9,rw*88/63);sctx.drawImage(v,(vw-rw)/2,(vh-rh)/2,rw,rh,0,0,24,34);const d=sctx.getImageData(0,0,24,34).data,o=new Float32Array(24*34);for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o}
 function sig(){const c=cardInVideo();sctx.drawImage(v,c.x,c.y,c.w,c.h,0,0,24,34);const d=sctx.getImageData(0,0,24,34).data,o=new Float32Array(24*34);for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o}
 const diff=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
 const sdv=a=>{let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)**2;return Math.sqrt(q/a.length)};
@@ -603,7 +601,7 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');cons
   finally{busy=false}}
 function tick(){if(tab!=='scan'||busy||!worker||!worker2||!track||v.readyState<2||!v.videoWidth||!sheet.hidden)return;const s=sig();const fd=prev?diff(s,prev):99;if(prev){stable=fd<20?stable+1:0}prev=s;
   if(sdv(s)>=10||st.on&&fd>6)lastSeen=Date.now();if(auto&&Date.now()-lastSeen>(st.on?300000:90000)){setScanning(false,st.on?'Nothing happened for 5 minutes.':'No card for 90 seconds.');return}
-  if(st.on){if(auto)stTick(s,fd);return}
+  if(st.on){if(auto)stTick(stSig(),fd);return}
   if(waitRemove){const gone=sdv(s)<10,swapped=diff(s,okSig)>28&&stable>=1;if(Date.now()-okAt>1000&&(gone||swapped)){waitRemove=false;$('#okov').hidden=true;if(gone)sawGap=true;lastSig=gone?null:lastSig;hint('Ready — next card.')}else if(Date.now()-okAt>1200&&!$('#okov').hidden&&Date.now()-okAt>2500){$('#okov').hidden=true;hint('Take the card away, then lay down the next one.')}return}
   if(!auto)return;if(Date.now()-failAt<350)return;if(sdv(s)<10){sawGap=true;hint('Lay a card in the frame. Title at the top.');return}
   if(lastSig&&diff(s,lastSig)<14)return;
@@ -648,7 +646,7 @@ async function stScan(s,peak=99){if(busy)return;busy=true;flash('busy');msg('Rea
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild()}
   finally{ROT=false;busy=false}
   if(!r){st.lastFail=true;flash('miss');beep(false);setTimeout(()=>beep(false),380);msg('✗ Not recognized — take that card out.');$('#stcl').textContent='✗ Not recognized';return}
-  const now=Date.now(),L0=(DB.meta.st||[])[0];st.lastFail=false;try{const n=nz(sig());st.okSig=n;st.ref=n;st.phase='idle'}catch(e){st.okSig=s}
+  const now=Date.now(),L0=(DB.meta.st||[])[0];st.lastFail=false;try{const n=nz(stSig());st.okSig=n;st.ref=n;st.phase='idle'}catch(e){st.okSig=s}
   if(L0&&L0.card.set===r.card.set&&L0.card.cn===r.card.cn&&peak<STT.dup){dbg('ignored repeat '+r.card.name+' peak '+Math.round(peak));hint('Same card still lying there – not counted again. Another copy? Tap it in the list → +1 copy');return}
   st.lastAt=now;const L=DB.meta.st||(DB.meta.st=[]);L.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),card:r.card,foil,lang:r.lang,unsure:r.unsure});save();
   flash('hit');beep(true);msg('✓ '+r.card.name+(r.unsure?' — please check':''));renderSt()}
@@ -656,6 +654,7 @@ const nz=a0=>{const a=new Float32Array(12*17);for(let y=0;y<17;y++)for(let x=0;x
 function stTick(s0,fd0){const empty=sdv(s0)<10;if(busy)return;const s=nz(s0),fd=stPrevN?diff(s,stPrevN):99;stPrevN=s;
   if(!st.ref){st.ref=s;return}
   const d=diff(s,st.ref);
+  if(st.phase==='idle'&&fd<6)liveFit();
   if(st.phase==='idle'){if(d>STT.move){st.phase='moving';st.peak=d;st.still=0;hint('Card coming …')}else if(fd<4&&d<12)st.ref=s;return}
   st.peak=Math.max(st.peak,d);st.still=fd<STT.stillDiff?st.still+1:0;if(st.still<STT.still)return;
   st.phase='idle';st.ref=s;
@@ -667,11 +666,11 @@ function renderSt(){const L=DB.meta.st||[];const tot=L.reduce((a,it)=>a+stPrice(
   $('#stcl').textContent=L[0]?L[0].card.name+' · '+money(stPrice(L[0])):'Drop the first card';
   $('#stlist').innerHTML=L.map(it=>{const c=it.card;return`<div class="r${it.unsure?' uns':''}" data-st="${esc(it.id)}">${c.img?`<img class="thumb" src="${esc(c.img)}" alt="">`:'<span></span>'}<div><b>${it.unsure?'⚠️ ':''}${esc(c.name)}</b><div class="meta">${esc(c.set.toUpperCase())} #${esc(c.cn)}${it.foil?' · Foil':''}${it.lang&&it.lang!=='en'?' · '+esc(it.lang.toUpperCase()):''}${it.unsure?' · check':''}</div></div><span class="pr">${esc(money(stPrice(it)))}</span></div>`}).join('')}
 let wl=null;async function wake(on){try{if(on){if('wakeLock' in navigator&&document.visibilityState==='visible'&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen')}else if(wl){await wl.release();wl=null}}catch(e){}}
-function setStation(on){const relens=DB.meta.lens&&worker&&track&&st.on!==on;st.on=on;if(relens){stopCam();startCam().catch(()=>msg('Camera error'))}document.body.classList.toggle('station',on);$('#stp').hidden=true;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();applyCal();renderSt();if(on&&!DB.meta.stcal&&v.videoWidth)setTimeout(()=>{if(autoFit())toast('Card fitted to frame')},600);lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
+function setStation(on){const relens=DB.meta.lens&&worker&&track&&st.on!==on;st.on=on;if(relens){stopCam();startCam().catch(()=>msg('Camera error'))}document.body.classList.toggle('station',on);$('#stp').hidden=!on;$('#stbtn').textContent=on?'Exit station mode':'Station mode';st.phase='idle';st.ref=null;st.lastFail=false;st.okSig=null;waitRemove=false;$('#okov').hidden=true;wake(on);place();applyCal();renderSt();if(on&&!DB.meta.stcal&&v.videoWidth)setTimeout(()=>{if(autoFit())toast('Card fitted to frame')},600);lastHint='';msg(on?'Station mode — drop cards one at a time.':'Lay a card in the frame. Title at the top.');if(on&&$('#start').hidden===false)toast('Tap “Start camera” first')}
 $('#stbtn').onclick=()=>setStation(!st.on);
 $('#stbundo').onclick=()=>$('#stundo').click();$('#stbexit').onclick=()=>{$('#stp').hidden=true;setStation(false)};$('#stpclose').onclick=()=>{$('#stp').hidden=true};
 $('#stbrev').onclick=()=>{const p=$('#stp');p.hidden=false;p.scrollTop=0;const l=$('#stlist');setTimeout(()=>l.scrollIntoView({block:'start'}),30)};$('#stbfit').onclick=()=>{const p=$('#stp');p.hidden=false;setTimeout(()=>$('#calrow').scrollIntoView({block:'center'}),30)};
-$('#stscan').onclick=()=>{if(worker&&track&&v.videoWidth&&!busy){const s=nz(sig());st.ref=s;st.phase='idle';stScan(s)}else if(!worker)toast('Start the camera first')};
+$('#stscan').onclick=()=>{if(worker&&track&&v.videoWidth&&!busy){const s=nz(stSig());st.ref=s;st.phase='idle';stScan(s)}else if(!worker)toast('Start the camera first')};
 $('#stundo').onclick=()=>{const L=DB.meta.st||[];const it=L.shift();if(!it)return;save();renderSt();toast('Removed: '+it.card.name)};
 $('#stclear').onclick=e=>{const b=e.currentTarget;if(!(DB.meta.st||[]).length)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Really discard?';setTimeout(()=>{b.dataset.sure='';b.textContent='Discard all'},3000);return}DB.meta.st=[];save();renderSt();b.dataset.sure='';b.textContent='Discard all'};
 $('#stcommit').onclick=()=>{const L=DB.meta.st||[];if(!L.length)return;let v2=0;for(const it of L.slice().reverse()){const k=addCard(it.card,it.foil,it.lang||'en',1);lastK=k;v2+=stPrice(it)}const n=L.length;DB.meta.st=[];save();renderSt();renderHead();toast(`Added ${n} cards · ${money(v2)}`)};
@@ -705,9 +704,11 @@ function findCardBox(exp,quiet){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!
   let [x0,x1]=ext(cols,cx,yb-ya,rx0,rx1);if(x0<0||x1<0||x1-x0<8)return null;let [y0,y1]=ext(rows,cy,xb-xa,ry0,ry1);const hh=Math.round((x1-x0+1)*88/63);if(y0<0&&y1>=0)y0=y1-hh+1;if(y0<0)return null;
   const box={x:x0*k,y:y0*k,w:(x1-x0+1)*k,h:hh*k};if(!quiet)dbg('card box '+Math.round(box.x)+','+Math.round(box.y)+' '+Math.round(box.w)+'x'+Math.round(box.h)+' (expected '+Math.round(ex.w)+' wide)');
   if(exp&&(box.w<exp.w*.55||box.w>exp.w*1.7))return null;if(box.w<vw*.12)return null;return box}
-function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const b=findCardBox(cardInVideo())||findCardBox(null);if(!b){dbg('autofit: no card found');return false}
+function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const b=findCardBox(cardInVideo(),true)||findCardBox(null,true);if(!b)return false;const c=calFromBox(b);DB.meta.stcal=c;applyCal();return true}
+function calFromBox(b){const vw=v.videoWidth,vh=v.videoHeight;
   const W=stage.clientWidth,H=stage.clientHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;const qx=(b.x+b.w/2)*sc-ox,qy=(b.y+b.h/2)*sc-oy,qw=b.w*sc,qh=b.h*sc;const g=gRect(),Z=Math.min(g.w/qw,g.h/qh)*.97,cx=W/2,cy=H/2;
-  const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};DB.meta.stcal={z:+Z.toFixed(3),tx:+(T.x/W).toFixed(4),ty:+(T.y/H).toFixed(4)};save();applyCal();return true}
+  const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};return{z:+Z.toFixed(3),tx:+(T.x/W).toFixed(4),ty:+(T.y/H).toFixed(4)}}
+let lastFitAt=0;function liveFit(){if(Date.now()-lastFitAt<700)return;lastFitAt=Date.now();const b=findCardBox(cardInVideo(),true)||findCardBox(null,true);if(!b)return;const n=calFromBox(b),o=cal();if(Math.abs(n.z/o.z-1)>.03||Math.abs(n.tx-o.tx)>.01||Math.abs(n.ty-o.ty)>.01){DB.meta.stcal=n;applyCal();clearTimeout(liveFit.t);liveFit.t=setTimeout(save,3000)}}
 /* ---------- boot ---------- */
 async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();if(st.on)wake(true)}});
