@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261224221500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261225173000"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -609,7 +609,7 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');cons
     dbg('title '+Math.round(performance.now()-T0)+'ms conf '+Math.round(T.conf)+': "'+T.txt+'" ('+hyps.length+' tries)',T.cv);if(B)dbg('bottom: "'+B.bt+'"',B.cv);
     const txt=T.txt,setH=B&&B.setH,cn=B&&B.cn,lang=B&&B.lang||'en',strong=!!(B&&B.strong);
     if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
-    msg(`Looking up “${txt}” …`);const card=await resolve(txt,setH,cn,strong,lang);dbg((card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND')+' total '+Math.round(performance.now()-T0)+'ms');
+    msg(`Looking up “${txt}” …`);let card=await resolve(txt,setH,cn,strong,lang);if(card){msg('Checking which printing …');card=await refinePrint(card,box||db||g,setH,cn)}dbg((card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND')+' total '+Math.round(performance.now()-T0)+'ms');
     if(!card){fail(s,manual,'Not sure which card. Hold still, avoid glare – or tap “Add by name”.');return}
     const ck=card.set+'|'+card.cn;if(!manual&&ck===lastCardKey&&!sawGap){lastSig=s;fails=0;msg(`Already added: ${card.name}. Next card – or +1 for another copy.`);return}
     lastCardKey=ck;sawGap=false;lastSig=s;fails=0;lastHint='';const k=addCard(card,foil,lang,1);onAdded(k,card);flash('hit');beep(true);waitRemove=true;okSig=s;okAt=Date.now();$('#okn').textContent=card.name;$('#okov').hidden=false;msg(`✓ ${card.name} added — next card`)}
@@ -655,6 +655,7 @@ async function stIdentify(){const g=cardInVideo();const box=findCardBox(g);const
   if(!T&&!strong)return null;if(T&&T.txt.replace(/[^A-Za-z]/g,'').length<3&&!strong)return null;
   const lang=B&&B.lang||'en';let card=await resolve(T?T.txt:'',B&&B.setH,B&&B.cn,strong,lang),fb=false;
   if(!card&&strong){const j=await sf(`/cards/${encodeURIComponent(B.setH)}/${encodeURIComponent(B.cn)}${lang!=='en'?'/'+lang:''}`);const c2=j&&norm(j);if(c2){card=c2;fb=true}}
+  if(card&&!fb)card=await refinePrint(card,box||g,B&&B.setH,B&&B.cn);
   dbg(card?(fb?'FOUND by set+number ':'FOUND ')+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
   return card?{card,lang,unsure:fb||!strong&&!(T.lm>=.8)&&T.conf<70}:null}
 async function stScan(s,peak=99){if(busy)return;busy=true;flash('busy');msg('Reading …');let r=null;
@@ -709,6 +710,19 @@ $('#calrow').onclick=e=>{const b=e.target.closest('[data-cal]');if(!b)return;con
     if(p.length!==g0.p.length){const P=pts(e);g0={p:P,c:{...cal()},d:P.length>1?Math.hypot(P[0].x-P[1].x,P[0].y-P[1].y):0};return}
     const m0=mid(g0.p),m1=mid(p),c={...g0.c};c.tx=g0.c.tx+(m1.x-m0.x)/W;c.ty=g0.c.ty+(m1.y-m0.y)/H;if(p.length>1&&g0.d>10){const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);c.z=Math.max(.5,Math.min(4,g0.c.z*d/g0.d))}DB.meta.stcal=c;applyCal()},{passive:false});
   stage.addEventListener('touchend',e=>{if(!st.on||!g0)return;if(!e.touches.length){g0=null;save();st.ref=null;st.okSig=null}},{passive:false})})();
+/* ---- pick the exact printing by comparing the card image with every printing ---- */
+const PRN={},PSIG={};const sigCv=document.createElement('canvas');sigCv.width=32;sigCv.height=44;const sigX=sigCv.getContext('2d',{willReadFrequently:true});
+function imgSig(src,sx,sy,sw,sh,rot){sigX.save();if(rot){sigX.translate(32,44);sigX.rotate(Math.PI)}if(sw)sigX.drawImage(src,sx,sy,sw,sh,0,0,32,44);else sigX.drawImage(src,0,0,32,44);sigX.restore();const d=sigX.getImageData(0,0,32,44).data,n=32*44,o=new Float32Array(n*3);
+  for(let c=0;c<3;c++){let m=0;for(let i=0;i<n;i++)m+=d[i*4+c];m/=n;let q=0;for(let i=0;i<n;i++)q+=(d[i*4+c]-m)**2;const sd=Math.sqrt(q/n)||1;for(let i=0;i<n;i++)o[c*n+i]=(d[i*4+c]-m)/sd}return o}
+const sigD=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
+async function printSig(p){if(PSIG[p.id])return PSIG[p.id];const f=(p.card_faces||[])[0]||{},u=(p.image_uris||f.image_uris||{}).small;if(!u)return null;try{const bm=await createImageBitmap(await fetch(u).then(r=>r.blob()));return PSIG[p.id]=imgSig(bm)}catch(e){return null}}
+async function refinePrint(card,rect,setH,cn){try{if(!card||!rect||!v.videoWidth)return card;if(setH&&cn&&card.set===String(setH).toLowerCase()&&String(card.cn)===String(cn).replace(/^0+/,''))return card;if(BASICS.test(card.name))return card;
+  const scan=imgSig(v,rect.x,rect.y,rect.w,rect.h,typeof ROT!=='undefined'&&ROT);
+  let list=PRN[card.name];if(!list){const r=await sf(`/cards/search?unique=prints&order=released&q=${encodeURIComponent('!"'+card.name+'" game:paper')}`);list=PRN[card.name]=(r&&r.data||[]).slice(0,80)}
+  if(list.length<2)return card;const sigs=[];for(let i=0;i<list.length;i+=12){const part=await Promise.all(list.slice(i,i+12).map(printSig));sigs.push(...part)}
+  const sc=list.map((p,i)=>({p,d:sigs[i]?sigD(scan,sigs[i]):9})).sort((a,b)=>a.d-b.d);const cur=sc.find(x=>x.p.id===card.sid);
+  dbg('printing match: '+sc.slice(0,3).map(x=>x.p.set.toUpperCase()+' #'+x.p.collector_number+' '+x.d.toFixed(2)).join(' | ')+(cur?' (was '+card.set.toUpperCase()+' '+cur.d.toFixed(2)+')':''));
+  const best=sc[0];if(best&&best.p.id!==card.sid&&(!cur||best.d<cur.d*.92)){const n=norm(best.p);if(n)return n}return card}catch(e){dbg('printing match failed');return card}}
 function findCardBox(exp,quiet){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=findCardBox.cv||(findCardBox.cv=document.createElement('canvas'));cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
   const L=new Float32Array(w*h);for(let i=0;i<L.length;i++)L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
   const ex=exp||{x:vw*.2,y:vh*.2,w:vw*.6,h:vw*.6*88/63};const cx=Math.round((ex.x+ex.w/2)/k),cy=Math.round((ex.y+ex.h/2)/k),ew=ex.w/k,eh=ex.h/k;
