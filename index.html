@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261225173000"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261225174500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -723,8 +723,9 @@ async function refinePrint(card,rect,setH,cn){try{if(!card||!rect||!v.videoWidth
   const sc=list.map((p,i)=>({p,d:sigs[i]?sigD(scan,sigs[i]):9})).sort((a,b)=>a.d-b.d);const cur=sc.find(x=>x.p.id===card.sid);
   dbg('printing match: '+sc.slice(0,3).map(x=>x.p.set.toUpperCase()+' #'+x.p.collector_number+' '+x.d.toFixed(2)).join(' | ')+(cur?' (was '+card.set.toUpperCase()+' '+cur.d.toFixed(2)+')':''));
   const best=sc[0];if(best&&best.p.id!==card.sid&&(!cur||best.d<cur.d*.92)){const n=norm(best.p);if(n)return n}return card}catch(e){dbg('printing match failed');return card}}
-function findCardBox(exp,quiet){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=findCardBox.cv||(findCardBox.cv=document.createElement('canvas'));cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
-  const L=new Float32Array(w*h);for(let i=0;i<L.length;i++)L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+function findCardBox(exp,quiet){return findCardBox1(exp,quiet,false)||findCardBox1(exp,quiet,true)}
+function findCardBox1(exp,quiet,inv){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=findCardBox.cv||(findCardBox.cv=document.createElement('canvas'));cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
+  const L=new Float32Array(w*h);for(let i=0;i<L.length;i++){const y=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];L[i]=inv?255-y:y}
   const ex=exp||{x:vw*.2,y:vh*.2,w:vw*.6,h:vw*.6*88/63};const cx=Math.round((ex.x+ex.w/2)/k),cy=Math.round((ex.y+ex.h/2)/k),ew=ex.w/k,eh=ex.h/k;
   const rx0=Math.max(0,Math.round(cx-ew)),rx1=Math.min(w-1,Math.round(cx+ew)),ry0=Math.max(0,Math.round(cy-eh)),ry1=Math.min(h-1,Math.round(cy+eh));
   const smp=[];for(let y=ry0;y<=ry1;y+=2)for(let xx=rx0;xx<=rx1;xx+=2)smp.push(L[y*w+xx]);smp.sort((a,b)=>a-b);const bg=smp[Math.floor(smp.length*.9)]||200,thr=bg*.5;
