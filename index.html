@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261225174500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261226211500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -595,7 +595,7 @@ let lastSeen=Date.now(),moveSince=0,lastHint='',lastCardKey='',sawGap=true,waitR
 function fail(s,manual,t){fails++;failAt=Date.now();if(manual||fails>=6){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
 async function ocrTitle(c){const tc=crop(c,.03,.015,.84,.125,72);if(tc._sd<12)return{txt:'',conf:0,letters:0,cv:tc};const r=await tm(worker.recognize(tc),9000);const txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim();return{txt,conf:r.data.confidence||0,letters:txt.replace(/[^A-Za-z]/g,'').length,cv:tc}}
 const LG='EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH';
-async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,70);if(bc._sd<12)return null;const b=await tm(worker2.recognize(bc),9000);const bt=(b.data.text||'').toUpperCase();
+async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,110);if(bc._sd<12)return null;const b=await tm(worker2.recognize(bc),9000);const bt=(b.data.text||'').toUpperCase();
   const ms=bt.match(new RegExp('(?:^|[^A-Z0-9])([A-Z][A-Z0-9]{2,4})(?:\\s*[•·.*+:>\\-]\\s*|\\s+)('+LG+')(?![A-Z])'));let setH=null,lang='en',cn=null;
   if(ms){setH=ms[1].toLowerCase();lang=ms[2]==='JP'?'ja':ms[2].toLowerCase();if(lang==='cs')lang='zhs';if(lang==='ct')lang='zht'}
   const before=ms?bt.slice(0,bt.indexOf(ms[0])+1):bt;const m=(before.match(/\d{1,4}/g)||bt.match(/\d{1,4}/g)||[]).sort((a,b)=>b.length-a.length)[0];if(m)cn=String(+m);
@@ -605,11 +605,12 @@ async function attempt(s,manual){busy=true;flash('busy');msg('Reading …');cons
     const tTask=(async()=>{let best=null;for(const h of hyps){const t=await ocrTitle(h);const sc=t.conf*(t.letters>=4?1:.3);if(!best||sc>best.sc)best={...t,sc};if(t.conf>=78&&t.letters>=5)break;if(t.letters>=4){const lm=localMatch(t.txt);if(lm&&lm.score>=.72){best={...t,sc:999};break}}}return best})();
     const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
     const [T,B]=await Promise.all([tTask,bTask]);
-    if(!T||(!T.letters&&!(B&&B.strong))){fail(s,manual,'Too dark or no card. Try “Light”.');return}
+    if(!T||(!T.letters&&!(B&&(B.strong||/\d{1,4}\s*\/\s*\d{2,4}/.test(B.bt))))){fail(s,manual,'Too dark or no card. Try “Light”.');return}
     dbg('title '+Math.round(performance.now()-T0)+'ms conf '+Math.round(T.conf)+': "'+T.txt+'" ('+hyps.length+' tries)',T.cv);if(B)dbg('bottom: "'+B.bt+'"',B.cv);
-    const txt=T.txt,setH=B&&B.setH,cn=B&&B.cn,lang=B&&B.lang||'en',strong=!!(B&&B.strong);
-    if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
-    msg(`Looking up “${txt}” …`);let card=await resolve(txt,setH,cn,strong,lang);if(card){msg('Checking which printing …');card=await refinePrint(card,box||db||g,setH,cn)}dbg((card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND')+' total '+Math.round(performance.now()-T0)+'ms');
+    const txt=T.txt,setH=B&&B.setH,cn=B&&B.cn,strong=!!(B&&B.strong);let lang=B&&B.lang||'en';const hasNum=!!(B&&/\d{1,4}\s*\/\s*\d{2,4}/.test(B.bt));
+    if(txt.replace(/[^A-Za-z]/g,'').length<3&&!strong&&!hasNum){fail(s,manual,'Can’t read the card. Hold still, avoid glare.');return}
+    msg(`Looking up “${txt}” …`);let card=txt.replace(/[^A-Za-z]/g,'').length>=3||strong?await resolve(txt,setH,cn,strong,lang):null;
+    msg('Checking which printing …');const cr=await checkNumber(card,box||db||g,B,T,lang);if(cr.card!==card){card=cr.card;lang=cr.lang}else if(card)card=await refinePrint(card,box||db||g,setH,cn);dbg((card?'FOUND '+card.name+' '+card.set+' #'+card.cn:'NOT FOUND')+' total '+Math.round(performance.now()-T0)+'ms');
     if(!card){fail(s,manual,'Not sure which card. Hold still, avoid glare – or tap “Add by name”.');return}
     const ck=card.set+'|'+card.cn;if(!manual&&ck===lastCardKey&&!sawGap){lastSig=s;fails=0;msg(`Already added: ${card.name}. Next card – or +1 for another copy.`);return}
     lastCardKey=ck;sawGap=false;lastSig=s;fails=0;lastHint='';const k=addCard(card,foil,lang,1);onAdded(k,card);flash('hit');beep(true);waitRemove=true;okSig=s;okAt=Date.now();$('#okn').textContent=card.name;$('#okov').hidden=false;msg(`✓ ${card.name} added — next card`)}
@@ -652,12 +653,12 @@ async function stIdentify(){const g=cardInVideo();const box=findCardBox(g);const
   const bTask=(async()=>{let first=null;for(const h of hyps.slice(0,4)){const b=await ocrBottom(h);if(!b)continue;if(!first)first=b;if(b.setH)return b}return first})();
   const [T,B]=await Promise.all([tTask,bTask]);const strong=!!(B&&B.strong);
   dbg('station '+(ROT?'180° ':'')+'title conf '+Math.round(T?T.conf:0)+': "'+(T?T.txt:'')+'"',T&&T.cv);if(B)dbg('bottom: "'+B.bt+'"',B.cv);
-  if(!T&&!strong)return null;if(T&&T.txt.replace(/[^A-Za-z]/g,'').length<3&&!strong)return null;
-  const lang=B&&B.lang||'en';let card=await resolve(T?T.txt:'',B&&B.setH,B&&B.cn,strong,lang),fb=false;
-  if(!card&&strong){const j=await sf(`/cards/${encodeURIComponent(B.setH)}/${encodeURIComponent(B.cn)}${lang!=='en'?'/'+lang:''}`);const c2=j&&norm(j);if(c2){card=c2;fb=true}}
-  if(card&&!fb)card=await refinePrint(card,box||g,B&&B.setH,B&&B.cn);
+  const hasNum=!!(B&&/\d{1,4}\s*\/\s*\d{2,4}/.test(B.bt));if(!T&&!strong&&!hasNum)return null;if(T&&T.txt.replace(/[^A-Za-z]/g,'').length<3&&!strong&&!hasNum)return null;
+  let lang=B&&B.lang||'en';let card=T&&(T.txt.replace(/[^A-Za-z]/g,'').length>=3||strong)?await resolve(T.txt,B&&B.setH,B&&B.cn,strong,lang):null,fb=false;
+  if(!card&&strong){const j=await sf(`/cards/${encodeURIComponent(B.setH)}/${encodeURIComponent(B.cn)}`);const c2=j&&norm(j);if(c2){card=c2;fb=true}}
+  const cr=await checkNumber(card,box||g,B,T,lang);if(cr.card!==card){card=cr.card;lang=cr.lang;fb=true}else if(card&&!fb)card=await refinePrint(card,box||g,B&&B.setH,B&&B.cn);
   dbg(card?(fb?'FOUND by set+number ':'FOUND ')+card.name+' '+card.set+' #'+card.cn:'NOT FOUND');
-  return card?{card,lang,unsure:fb||!strong&&!(T.lm>=.8)&&T.conf<70}:null}
+  return card?{card,lang,unsure:fb||!strong&&!(T&&T.lm>=.8)&&!(T&&T.conf>=70)}:null}
 async function stScan(s,peak=99){if(busy)return;busy=true;flash('busy');msg('Reading …');let r=null;
   try{for(const rot of [st.rot,!st.rot]){ROT=rot;r=await stIdentify();if(r){st.rot=rot;break}}}
   catch(e){dbg('ERROR '+(e&&e.message||e));if(e&&/timeout/.test(e.message))await rebuild()}
@@ -723,6 +724,28 @@ async function refinePrint(card,rect,setH,cn){try{if(!card||!rect||!v.videoWidth
   const sc=list.map((p,i)=>({p,d:sigs[i]?sigD(scan,sigs[i]):9})).sort((a,b)=>a.d-b.d);const cur=sc.find(x=>x.p.id===card.sid);
   dbg('printing match: '+sc.slice(0,3).map(x=>x.p.set.toUpperCase()+' #'+x.p.collector_number+' '+x.d.toFixed(2)).join(' | ')+(cur?' (was '+card.set.toUpperCase()+' '+cur.d.toFixed(2)+')':''));
   const best=sc[0];if(best&&best.p.id!==card.sid&&(!cur||best.d<cur.d*.92)){const n=norm(best.p);if(n)return n}return card}catch(e){dbg('printing match failed');return card}}
+let SETS=null;async function sets(){if(SETS)return SETS;const r=await sf('/sets');if(!r)return new Map();SETS=new Map();(r.data||[]).forEach(x=>SETS.set(x.code.toUpperCase(),x));return SETS}
+const CONF={O:'DQ0',D:'O0',0:'OD',Q:'O',I:'1L',1:'IL',L:'I1',S:'5',5:'S',B:'8',8:'B',G:'6C',6:'G',Z:'2',2:'Z',C:'G',U:'V',V:'U',M:'N',N:'M'};
+function codeVars(c){const o=new Set([c]);for(let i=0;i<c.length;i++)for(const r of (CONF[c[i]]||''))o.add(c.slice(0,i)+r+c.slice(i+1));return[...o]}
+/* language-independent: read "110/264" + set code at the bottom, compare the picture with every language version */
+async function byNumber(B,rect){try{if(!B||!rect||!v.videoWidth)return null;const t=B.bt||'';const mt=t.match(/(\d{1,4})\s*\/\s*(\d{2,4})/);const cns=[];
+  if(mt){cns.push(String(+mt[1]));if(mt[1].length<mt[2].length)cns.push(String(+('1'+mt[1])))}else if(B.cn)cns.push(B.cn);if(!cns.length)return null;
+  const total=mt?+mt[2]:0,S=await sets();let codes=B.setH?[B.setH]:[];const fit=x=>!x.digital&&(!total||x.printed_size===total||x.card_count===total);
+  for(const k of (t.match(/\b[A-Z0-9]{3,4}\b/g)||[]).filter(x=>/[A-Z]/.test(x)))for(const c of codeVars(k)){const x=S.get(c);if(x&&fit(x))codes.push(x.code)}
+  if(codes.length<2&&total)for(const x of S.values())if(x.printed_size===total&&!x.digital&&x.set_type!=='token')codes.push(x.code);
+  codes=[...new Set(codes)].slice(0,6);if(!codes.length)return null;
+  const scan=imgSig(v,rect.x,rect.y,rect.w,rect.h,typeof ROT!=='undefined'&&ROT);let best=null;
+  for(const sc of codes)for(const cn of cns){const r=await sf(`/cards/search?include_multilingual=true&unique=prints&q=${encodeURIComponent('e:'+sc+' cn:'+cn)}`);const L=(r&&r.data||[]).slice(0,14);const sg=await Promise.all(L.map(printSig));L.forEach((p,i)=>{if(!sg[i])return;const d=sigD(scan,sg[i]);if(!best||d<best.d)best={p,d}})}
+  if(best)dbg('number match: '+best.p.set.toUpperCase()+' #'+best.p.collector_number+' '+best.p.lang+' '+best.d.toFixed(2)+' (sets '+codes.join(',')+')');return best?{...best,scan}:null}catch(e){dbg('number match failed');return null}}
+async function checkNumber(card,rect,B,T,lang){if(!B||!/\d/.test(B.bt||''))return{card,lang};
+  if(card&&B.setH&&card.set===B.setH&&String(card.cn)===String(B.cn))return{card,lang};
+  if(card&&T&&T.conf>=72&&T.letters>=5&&lang==='en')return{card,lang};
+  const nb=await byNumber(B,rect);if(!nb||nb.d>.75)return{card,lang};
+  let dT=9;if(card){const sg=await printSig({id:card.sid,image_uris:{small:card.img}});if(sg)dT=sigD(nb.scan,sg)}
+  dbg('title card '+(card?card.name+' '+dT.toFixed(2):'none')+' vs number card '+nb.p.name+' '+nb.d.toFixed(2));
+  if(card&&nb.d>=dT*.85)return{card,lang};
+  let p=nb.p;if(p.lang!=='en'){const en=await sf(`/cards/${p.set}/${encodeURIComponent(p.collector_number)}`);if(en)p=en}
+  const c=norm(p);return c?{card:c,lang:lang!=='en'?lang:(nb.p.lang||'en')}:{card,lang}}
 function findCardBox(exp,quiet){return findCardBox1(exp,quiet,false)||findCardBox1(exp,quiet,true)}
 function findCardBox1(exp,quiet,inv){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;const k=4,w=Math.round(vw/k),h=Math.round(vh/k);const cv=findCardBox.cv||(findCardBox.cv=document.createElement('canvas'));cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
   const L=new Float32Array(w*h);for(let i=0;i<L.length;i++){const y=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];L[i]=inv?255-y:y}
