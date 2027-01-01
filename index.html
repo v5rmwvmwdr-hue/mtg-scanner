@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261228221500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261231201500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -500,7 +500,7 @@ let ROT=false;const st={on:false,phase:'idle',ref:null,peak:0,still:0,okSig:null
 function gRect(){const W=stage.clientWidth,H=stage.clientHeight,top=$('.hud').getBoundingClientRect().bottom-stage.getBoundingClientRect().top+10,bot=$('#msg').offsetHeight+20,av=Math.max(100,H-top-bot);let h=av,w=h*63/88;if(w>W*.9){w=W*.9;h=w*88/63}return{x:(W-w)/2,y:top+(av-h)/2,w,h}}
 function place(){const r=gRect();Object.assign(guide.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px',borderRadius:Math.round(r.w*.045)+'px'})}
 addEventListener('resize',()=>{place();try{applyCal()}catch(e){}});
-const CAL0={z:1.62,tx:.022,ty:-.122};const cal=()=>DB.meta.stcal||CAL0;const calLocked=()=>true;
+const CAL0={z:1.62,tx:.022,ty:-.122};const clampCal=c=>{const z=Math.max(1,Math.min(3.5,+c.z||1)),m=(z-1)/2;return{z,tx:Math.max(-m,Math.min(m,+c.tx||0)),ty:Math.max(-m,Math.min(m,+c.ty||0))}};const cal=()=>clampCal(DB.meta.stcal||CAL0);const calLocked=()=>true;
 function lockUi(){const b=$('#callock');if(!b)return;const l=calLocked();b.textContent=l?'🔒 Camera locked – tap to adjust':'✋ Adjusting – drag/pinch the image, then tap to lock';b.classList.toggle('pri',!l);b.setAttribute('aria-pressed',String(!l))}
 function applyCal(){const c=cal(),W=stage.clientWidth,H=stage.clientHeight;v.style.transformOrigin='50% 50%';v.style.transition='transform .35s ease-out';v.style.transform=st.on?`translate(${c.tx*W}px,${c.ty*H}px) scale(${c.z})`:'';const t=$('#calv');if(t)t.textContent=Math.round(c.z*100)+'%';lockUi()}
 function cardInVideo(){let r=gRect();if(st.on){const c=cal(),W=stage.clientWidth,H=stage.clientHeight,cx=W/2,cy=H/2;r={x:cx+(r.x-cx-c.tx*W)/c.z,y:cy+(r.y-cy-c.ty*H)/c.z,w:r.w/c.z,h:r.h/c.z}}const vw=v.videoWidth,vh=v.videoHeight,W=stage.clientWidth,H=stage.clientHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2;return{x:(r.x+ox)/s,y:(r.y+oy)/s,w:r.w/s,h:r.h/s}}
@@ -769,11 +769,13 @@ function findCardBox1(exp,quiet,inv){const vw=v.videoWidth,vh=v.videoHeight;if(!
   let [x0,x1]=ext(cols,cx,yb-ya,rx0,rx1);if(x0<0||x1<0||x1-x0<8)return null;let [y0,y1]=ext(rows,cy,xb-xa,ry0,ry1);const hh=Math.round((x1-x0+1)*88/63);if(y0<0&&y1>=0)y0=y1-hh+1;if(y0<0)return null;
   const box={x:x0*k,y:y0*k,w:(x1-x0+1)*k,h:hh*k};if(!quiet)dbg('card box '+Math.round(box.x)+','+Math.round(box.y)+' '+Math.round(box.w)+'x'+Math.round(box.h)+' (expected '+Math.round(ex.w)+' wide)');
   if(exp&&(box.w<exp.w*.55||box.w>exp.w*1.7))return null;if(box.w<vw*.12)return null;return box}
-function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const b=findCardBox(cardInVideo(),true)||findCardBox(null,true);if(!b)return false;const c=calFromBox(b);DB.meta.stcal=c;applyCal();return true}
+function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const b=fitBox();if(!b)return false;const c=calFromBox(b);DB.meta.stcal=c;applyCal();return true}
+function fitBox(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return null;const ok=b=>b&&b.w>vw*.12&&b.w<vw*.85?b:null;let b=ok(findCardBox1(cardInVideo(),true,false));if(b)return b;
+  for(const f of [.3,.45,.62]){const w=vw*f,h=w*88/63;b=ok(findCardBox1({x:(vw-w)/2,y:(vh-h)/2,w,h},true,false));if(b)return b}return null}
 function calFromBox(b){const vw=v.videoWidth,vh=v.videoHeight;
   const W=stage.clientWidth,H=stage.clientHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;const qx=(b.x+b.w/2)*sc-ox,qy=(b.y+b.h/2)*sc-oy,qw=b.w*sc,qh=b.h*sc;const g=gRect(),Z=Math.min(g.w/qw,g.h/qh)*.97,cx=W/2,cy=H/2;
-  const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};return{z:+Z.toFixed(3),tx:+(T.x/W).toFixed(4),ty:+(T.y/H).toFixed(4)}}
-let lastFitAt=0;function liveFit(){if(Date.now()-lastFitAt<700)return;lastFitAt=Date.now();const b=findCardBox(cardInVideo(),true)||findCardBox(null,true);if(!b)return;const n=calFromBox(b),o=cal();if(!st.box||Math.abs(n.z/o.z-1)>.03||Math.abs(n.tx-o.tx)>.01||Math.abs(n.ty-o.ty)>.01){DB.meta.stcal=n;applyCal();st.box=b;const n0=nz(stSig());st.ref=n0;stPrevN=n0;if(st.okSig)st.okSig=n0;clearTimeout(liveFit.t);liveFit.t=setTimeout(save,3000)}}
+  const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};const c=clampCal({z:Z,tx:T.x/W,ty:T.y/H});return{z:+c.z.toFixed(3),tx:+c.tx.toFixed(4),ty:+c.ty.toFixed(4)}}
+let lastFitAt=0;function liveFit(){if(Date.now()-lastFitAt<700)return;lastFitAt=Date.now();const b=fitBox();if(!b)return;const n=calFromBox(b),o=cal();if(!st.box||Math.abs(n.z/o.z-1)>.03||Math.abs(n.tx-o.tx)>.01||Math.abs(n.ty-o.ty)>.01){DB.meta.stcal=n;applyCal();st.box=b;const n0=nz(stSig());st.ref=n0;stPrevN=n0;if(st.okSig)st.okSig=n0;clearTimeout(liveFit.t);liveFit.t=setTimeout(save,3000)}}
 /* ---------- boot ---------- */
 async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();if(st.on)wake(true)}});
