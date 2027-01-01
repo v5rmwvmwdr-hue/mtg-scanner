@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261231201500"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20261231204500"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -766,7 +766,12 @@ function findCardBox1(exp,quiet,inv){const vw=v.videoWidth,vh=v.videoHeight;if(!
   const ya=Math.max(0,Math.round(cy-eh*.2)),yb=Math.min(h,Math.round(cy+eh*.2)),xa=Math.max(0,Math.round(cx-ew*.2)),xb=Math.min(w,Math.round(cx+ew*.2));
   const cols=new Int32Array(w),rows=new Int32Array(h);for(let y=ya;y<yb;y++)for(let xx=rx0;xx<=rx1;xx++)if(L[y*w+xx]<thr)cols[xx]++;for(let y=ry0;y<=ry1;y++)for(let xx=xa;xx<xb;xx++)if(L[y*w+xx]<thr)rows[y]++;
   const ext=(a,c,n,lim0,lim1)=>{const side=dd=>{let last=-1,gap=0;for(let i=c;i>=lim0&&i<=lim1;i+=dd){if(a[i]>=n*.5)last=i;if(a[i]<n*.06){if(++gap>=Math.max(8,(lim1-lim0)*.06))break}else gap=0}return last};return[side(-1),side(1)]};
-  let [x0,x1]=ext(cols,cx,yb-ya,rx0,rx1);if(x0<0||x1<0||x1-x0<8)return null;let [y0,y1]=ext(rows,cy,xb-xa,ry0,ry1);const hh=Math.round((x1-x0+1)*88/63);if(y0<0&&y1>=0)y0=y1-hh+1;if(y0<0)return null;
+  const oi=(a,n,lo,hi)=>{let l=-1,r=-1;for(let i=lo;i<=hi;i++)if(a[i]>=n*.5){l=i;break}for(let i=hi;i>=lo;i--)if(a[i]>=n*.5){r=i;break}return[l,r]};
+  let [x0,x1]=ext(cols,cx,yb-ya,rx0,rx1);const [p0,p1]=oi(cols,yb-ya,Math.max(rx0,Math.round(cx-ew*.75)),Math.min(rx1,Math.round(cx+ew*.75)));
+  if(p0>=0&&p1-p0>=8&&p0<cx&&p1>cx&&(x0<0||x1<0||p1-p0>(x1-x0)*1.12)){x0=p0;x1=p1}
+  if(x0<0||x1<0||x1-x0<8)return null;let [y0,y1]=ext(rows,cy,xb-xa,ry0,ry1);const hh=Math.round((x1-x0+1)*88/63);
+  const [q0,q1]=oi(rows,xb-xa,Math.max(ry0,Math.round(cy-eh*.75)),Math.min(ry1,Math.round(cy+eh*.75)));if(q0>=0&&q1>q0&&Math.abs(q1-q0+1-hh)<hh*.12&&(y0<0||q0<y0))y0=q0;
+  if(y0<0&&y1>=0)y0=y1-hh+1;if(y0<0)return null;
   const box={x:x0*k,y:y0*k,w:(x1-x0+1)*k,h:hh*k};if(!quiet)dbg('card box '+Math.round(box.x)+','+Math.round(box.y)+' '+Math.round(box.w)+'x'+Math.round(box.h)+' (expected '+Math.round(ex.w)+' wide)');
   if(exp&&(box.w<exp.w*.55||box.w>exp.w*1.7))return null;if(box.w<vw*.12)return null;return box}
 function autoFit(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return false;const b=fitBox();if(!b)return false;const c=calFromBox(b);DB.meta.stcal=c;applyCal();return true}
@@ -775,7 +780,8 @@ function fitBox(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return null;cons
 function calFromBox(b){const vw=v.videoWidth,vh=v.videoHeight;
   const W=stage.clientWidth,H=stage.clientHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;const qx=(b.x+b.w/2)*sc-ox,qy=(b.y+b.h/2)*sc-oy,qw=b.w*sc,qh=b.h*sc;const g=gRect(),Z=Math.min(g.w/qw,g.h/qh)*.97,cx=W/2,cy=H/2;
   const T={x:g.x+g.w/2-cx-Z*(qx-cx),y:g.y+g.h/2-cy-Z*(qy-cy)};const c=clampCal({z:Z,tx:T.x/W,ty:T.y/H});return{z:+c.z.toFixed(3),tx:+c.tx.toFixed(4),ty:+c.ty.toFixed(4)}}
-let lastFitAt=0;function liveFit(){if(Date.now()-lastFitAt<700)return;lastFitAt=Date.now();const b=fitBox();if(!b)return;const n=calFromBox(b),o=cal();if(!st.box||Math.abs(n.z/o.z-1)>.03||Math.abs(n.tx-o.tx)>.01||Math.abs(n.ty-o.ty)>.01){DB.meta.stcal=n;applyCal();st.box=b;const n0=nz(stSig());st.ref=n0;stPrevN=n0;if(st.okSig)st.okSig=n0;clearTimeout(liveFit.t);liveFit.t=setTimeout(save,3000)}}
+let lastFitAt=0;function liveFit(){if(Date.now()-lastFitAt<700)return;lastFitAt=Date.now();const b=fitBox();if(!b)return;const n=calFromBox(b),o=cal();if(!st.box||Math.abs(n.z/o.z-1)>.03||Math.abs(n.tx-o.tx)>.01||Math.abs(n.ty-o.ty)>.01){const big=Math.abs(n.z/o.z-1)>.08;DB.meta.stcal=n;applyCal();st.box=b;clearTimeout(liveFit.t);liveFit.t=setTimeout(save,3000);
+  setTimeout(()=>{if(!st.on)return;const n0=nz(stSig());st.ref=n0;stPrevN=n0;if(big&&st.lastFail){st.lastFail=false;st.okSig=null;if(!busy)stScan(n0,0)}},450)}}
 /* ---------- boot ---------- */
 async function checkUpdate(){try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="binder-build" content="(\d+)"/),cur=document.querySelector('meta[name=binder-build]').content;if(m&&m[1]>cur){toast('Updating app …');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),600)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();if(st.on)wake(true)}});
