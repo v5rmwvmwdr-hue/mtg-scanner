@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20270101213000"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20270101220000"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -602,7 +602,9 @@ async function mkWorkers(timeout){const a=await tm(Tesseract.createWorker('eng',
 async function rebuild(){msg('Restarting text recognition …');for(const w of [worker,worker2]){try{await tm(w.terminate(),3000)}catch(e){}}worker=worker2=null;try{await mkWorkers(45000)}catch(e){msg('Text recognition failed. Reload the app.')}}
 let lastSeen=Date.now(),moveSince=0,lastHint='',lastCardKey='',sawGap=true,waitRemove=false,okSig=null,okAt=0,failAt=0;function hint(t){if(t!==lastHint){lastHint=t;msg(t)}}
 function fail(s,manual,t){fails++;failAt=Date.now();if(manual||fails>=6){lastSig=s;fails=0}flash('miss');beep(false);msg(t)}
-async function ocrTitle(c){const tc=crop(c,.03,.015,.84,.125,72);if(tc._sd<12)return{txt:'',conf:0,letters:0,cv:tc};const r=await tm(worker.recognize(tc),9000);const txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim();return{txt,conf:r.data.confidence||0,letters:txt.replace(/[^A-Za-z]/g,'').length,cv:tc}}
+async function ocrTitle1(c,y0,y1,h){const tc=crop(c,.03,y0,.84,y1,h);if(tc._sd<12)return{txt:'',conf:0,letters:0,cv:tc,lm:0};const r=await tm(worker.recognize(tc),9000);const txt=(r.data.text||'').replace(/[^A-Za-z0-9,'’\- ]/g,' ').replace(/\s+/g,' ').trim();const letters=txt.replace(/[^A-Za-z]/g,'').length;let lm=0;try{const m=letters>=3&&localMatch(txt);lm=m?m.score:0}catch(e){}return{txt,conf:r.data.confidence||0,letters,cv:tc,lm}}
+/* two crops: the normal one suits modern frames, the tight one old frames (1993–2003) */
+async function ocrTitle(c){const a=await ocrTitle1(c,.015,.125,72);if(a.lm>=.8||(a.conf>=75&&a.letters>=5))return a;const b=await ocrTitle1(c,.03,.085,48);const sc=t=>t.lm*100+t.conf*.3;return sc(b)>sc(a)?b:a}
 const LG='EN|DE|FR|IT|ES|PT|JA|JP|KO|RU|CS|CT|PH';
 async function ocrBottom(c){const bc=crop(c,.03,.9,.55,.985,110);if(bc._sd<12)return null;const b=await tm(worker2.recognize(bc),9000);const bt=(b.data.text||'').toUpperCase();
   const ms=bt.match(new RegExp('(?:^|[^A-Z0-9])([A-Z][A-Z0-9]{2,4})(?:\\s*[•·.*+:>\\-]\\s*|\\s+)('+LG+')(?![A-Z])'));let setH=null,lang='en',cn=null;
