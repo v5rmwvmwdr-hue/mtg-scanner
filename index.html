@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20270101220000"><meta name="theme-color" content="#2b0c18">
+<meta name="apple-mobile-web-app-title" content="Binder"><meta name="binder-build" content="20270101223000"><meta name="theme-color" content="#2b0c18">
 <title>Binder – MTG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -550,7 +550,7 @@ async function loadNames(){try{const c=await idb.get('names');if(c&&c.list&&Date
   if(!NAMES){const j=await sf('/catalog/card-names');if(j&&j.data){NAMES=j.data;idb.set('names',{at:Date.now(),list:NAMES}).catch(()=>{})}}
   if(NAMES){const T=new Map();NAMES.forEach((n,i)=>{for(const f of n.split(' // ')){const q=' '+nrm(f)+' ';for(let k=0;k<q.length-2;k++){const g=q.substr(k,3);let a=T.get(g);if(!a)T.set(g,a=[]);if(a[a.length-1]!==i)a.push(i)}}});TRI=T}}
 function localMatch(ocr){if(!TRI)return null;const q=' '+nrm(ocr)+' ';const cnt=new Map(),seen=new Set();for(let k=0;k<q.length-2;k++){const g=q.substr(k,3);if(seen.has(g))continue;seen.add(g);const a=TRI.get(g);if(!a||a.length>5000)continue;for(const i of a)cnt.set(i,(cnt.get(i)||0)+1)}
-  const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40);let best=null,bs=0;for(const [i] of top){const sc=nameScore(NAMES[i],ocr);if(sc>bs){bs=sc;best=NAMES[i]}}return best?{name:best,score:bs}:null}
+  const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40);let best=null,bs=0;for(const [i] of top){const sc=nameScore(NAMES[i],ocr);if(sc>bs+1e-6||(best&&Math.abs(sc-bs)<=1e-6&&NAMES[i].length<best.length)){bs=Math.max(bs,sc);best=NAMES[i]}}return best?{name:best,score:bs}:null}
 async function resolve(nameTxt,setHint,cnHint,strong,lang){const lock=$('#setlock').value.trim().toLowerCase(),set=lock||setHint;
   const letters=nameTxt.replace(/[^A-Za-z]/g,'').length,MIN=.6;
   if(set&&cnHint){const c=await sf(`/cards/${set}/${encodeURIComponent(cnHint)}`);
